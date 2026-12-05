@@ -245,7 +245,7 @@ namespace BottleBattle
             {
                 Vector2 center = nodeCenters[unlocked];
                 Rect tag = new(center.x - 92f, center.y - CurrentNodeSize * 0.5f - 104f, 184f, 72f);
-                UiKit.RaisedPanel(tag, UiKit.Coral, UiKit.CoralDark, 36f, 8f);
+                UiKit.RaisedPanel(tag, UiKit.Lime, UiKit.LimeDark, 36f, 8f);
                 GUI.Label(tag, "PLAY!", UiKit.Text(40, Color.white, true));
             }
 
@@ -257,7 +257,7 @@ namespace BottleBattle
             const float spacing = 44f;
             const float clearance = 100f;
             float length = Vector2.Distance(from, to);
-            Color color = travelled ? UiKit.Lime : UiKit.PathDot;
+            Color color = travelled ? UiKit.Gold : UiKit.PathDot;
             for (float distance = clearance; distance <= length - clearance; distance += spacing)
             {
                 Vector2 point = Vector2.Lerp(from, to, distance / length);
@@ -276,15 +276,19 @@ namespace BottleBattle
 
             if (current)
             {
-                UiKit.Circle(new Rect(node.x - 22f, node.y - 22f, size + 44f, size + 44f), new Color(UiKit.Coral.r, UiKit.Coral.g, UiKit.Coral.b, 0.18f));
-                UiKit.Circle(new Rect(node.x, node.y + 14f, size, size), UiKit.CoralDark);
+                UiKit.Circle(new Rect(node.x - 22f, node.y - 22f, size + 44f, size + 44f), new Color(UiKit.Lime.r, UiKit.Lime.g, UiKit.Lime.b, 0.22f));
+                UiKit.Circle(new Rect(node.x, node.y + 14f, size, size), UiKit.LimeDark);
                 UiKit.Circle(new Rect(node.x - 10f, node.y - 10f, size + 20f, size + 20f), Color.white);
-                UiKit.Circle(node, UiKit.Coral);
+                UiKit.Circle(node, UiKit.Lime);
             }
             else
             {
-                UiKit.Circle(new Rect(node.x, node.y + 12f, size, size), done ? UiKit.LimeDark : UiKit.CreamLine);
-                UiKit.Circle(node, done ? UiKit.Lime : UiKit.Track);
+                // Finished levels read like medals: 3 stars gold, 2 silver, 1 bronze.
+                int earned = GetStars(level);
+                Color face = !done ? UiKit.Track : earned >= 3 ? UiKit.Gold : earned == 2 ? UiKit.Silver : UiKit.Bronze;
+                Color edge = !done ? UiKit.CreamLine : earned >= 3 ? UiKit.GoldDark : earned == 2 ? UiKit.SilverDark : UiKit.BronzeDark;
+                UiKit.Circle(new Rect(node.x, node.y + 12f, size, size), edge);
+                UiKit.Circle(node, face);
             }
 
             GUI.Label(

@@ -26,6 +26,10 @@ namespace BottleBattle
         public static readonly Color Gold = Html("#FFB817");
         public static readonly Color GoldDark = Html("#C98A00");
         public static readonly Color GoldSoft = Html("#FFF1CC");
+        public static readonly Color Silver = Html("#9DB4CC");
+        public static readonly Color SilverDark = Html("#6F88A3");
+        public static readonly Color Bronze = Html("#E39A5B");
+        public static readonly Color BronzeDark = Html("#B06A2E");
         public static readonly Color Brown = Html("#7A5C22");
         public static readonly Color Oak = Html("#C88538");
         public static readonly Color OakDark = Html("#A86A28");
