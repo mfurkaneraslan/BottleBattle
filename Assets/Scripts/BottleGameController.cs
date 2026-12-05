@@ -648,8 +648,23 @@ namespace BottleBattle
                     15f);
             }
 
-            string movesText = onlinePuzzleMode ? $"MOVES  {moveCount}" : $"MOVES  {moveCount} / {moveLimit}";
-            string goalText = onlinePuzzleMode ? "NO MOVE LIMIT" : $"3★ IN {GetThreeStarLimit(minimumMoves)} OR FEWER";
+            string movesText;
+            string goalText;
+            if (onlinePuzzleMode)
+            {
+                movesText = $"MOVES  {moveCount}";
+                goalText = "NO MOVE LIMIT";
+            }
+            else
+            {
+                // Show how many moves are left, and the best star count still reachable.
+                movesText = $"{UiKit.Moves(Mathf.Max(0, moveLimit - moveCount))} LEFT";
+                int reachable = CalculateStars(moveCount + 1);
+                int upTo = GetStarLimit(reachable);
+                goalText = reachable > 1
+                    ? $"{reachable}★ IN {upTo} OR FEWER"
+                    : $"1★ UP TO {upTo}";
+            }
             GUI.Label(
                 new Rect(card.x + 48f, card.y + 212f, 440f, 56f),
                 movesText,
@@ -1173,7 +1188,7 @@ namespace BottleBattle
                     Mathf.Max(Time.unscaledTime + 1.7f, tutorialResultUntil));
             }
 
-            earnedStars = CalculateStars(moveCount, minimumMoves);
+            earnedStars = CalculateStars(moveCount);
             if (dailyPuzzleMode)
             {
                 earnedCoins = dailyRewardAlreadyClaimed
@@ -1303,30 +1318,32 @@ namespace BottleBattle
             return minimum;
         }
 
-        private static int GetThreeStarLimit(int minimum)
+        /// <summary>
+        /// Splits the moves between the best solution and the move limit into thirds:
+        /// near the best solution earns 3 stars, the middle 2, the last third 1.
+        /// </summary>
+        private int GetStarLimit(int stars)
         {
-            return minimum >= 8
-                ? Mathf.CeilToInt(minimum * 1.5f)
-                : minimum + 4;
+            if (stars <= 1)
+            {
+                return moveLimit;
+            }
+
+            int spare = Mathf.Max(0, moveLimit - minimumMoves);
+            int limit = stars >= 3
+                ? minimumMoves + Mathf.RoundToInt(spare / 3f)
+                : minimumMoves + Mathf.RoundToInt(spare * 2f / 3f);
+            return Mathf.Clamp(limit, minimumMoves, moveLimit);
         }
 
-        private static int CalculateStars(int moves, int minimum)
+        private int CalculateStars(int moves)
         {
-            if (moves <= GetThreeStarLimit(minimum))
+            if (moves <= GetStarLimit(3))
             {
                 return 3;
             }
 
-            int twoStarLimit = minimum > 4
-                ? minimum * 2
-                : minimum + 8;
-
-            if (moves <= twoStarLimit)
-            {
-                return 2;
-            }
-
-            return 1;
+            return moves <= GetStarLimit(2) ? 2 : 1;
         }
 
         private static string GetStarsKey(int level)
@@ -1854,7 +1871,7 @@ namespace BottleBattle
             float chipWidth = (card.width - 120f - 48f) / 3f;
             float chipY = card.y + 920f;
             UiKit.StatChip(new Rect(card.x + 60f, chipY, chipWidth, 170f), "MOVES", moveCount.ToString(CultureInfo.InvariantCulture), White, UiKit.Muted);
-            UiKit.StatChip(new Rect(card.x + 84f + chipWidth, chipY, chipWidth, 170f), "BEST", bestMoveCount.ToString(CultureInfo.InvariantCulture), White, UiKit.Muted);
+            UiKit.StatChip(new Rect(card.x + 84f + chipWidth, chipY, chipWidth, 170f), "YOUR BEST", bestMoveCount.ToString(CultureInfo.InvariantCulture), White, UiKit.Muted);
 
             Rect reward = new(card.x + 108f + chipWidth * 2f, chipY, chipWidth, 170f);
             UiKit.Panel(reward, UiKit.GoldSoft, 44f);
