@@ -166,6 +166,8 @@ namespace BottleBattle
         /// Raised button: coloured face over a darker lip that sinks while pressed.
         /// Returns true on click.
         /// </summary>
+        private static bool primaryMouseHeld;
+
         public static bool Button(
             Rect rect,
             string label,
@@ -176,8 +178,19 @@ namespace BottleBattle
             float depth = 12f)
         {
             Event current = Event.current;
+            // The project uses the Input System only, so the legacy Input class
+            // throws; track the primary button from IMGUI events instead.
+            if (current.rawType == EventType.MouseDown && current.button == 0)
+            {
+                primaryMouseHeld = true;
+            }
+            else if (current.rawType == EventType.MouseUp && current.button == 0)
+            {
+                primaryMouseHeld = false;
+            }
+
             bool pressed = GUI.enabled &&
-                           Input.GetMouseButton(0) &&
+                           primaryMouseHeld &&
                            rect.Contains(current.mousePosition);
             float sink = pressed ? depth * 0.6f : 0f;
             Rect face = new(rect.x, rect.y + sink, rect.width, rect.height);
