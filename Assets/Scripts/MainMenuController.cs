@@ -45,6 +45,7 @@ namespace BottleBattle
         private float statusUntil;
         private bool settingsOpen;
         private Texture2D ukFlagTexture;
+        private Texture2D turkishFlagTexture;
         private Texture2D coinIconTexture;
 
         private static readonly Color Cream = Html("#FFF8E8");
@@ -136,6 +137,11 @@ namespace BottleBattle
             {
                 CreateStyles();
             }
+
+            // Follow the language: Fredoka has no Ğ/Ş/İ, so Turkish text uses Inter.
+            buttonText.font = UiKit.Display;
+            secondaryButtonText.font = UiKit.Display;
+            settingsTitleText.font = UiKit.Display;
 
             Matrix4x4 oldMatrix = GUI.matrix;
             Color oldColor = GUI.color;
@@ -229,7 +235,7 @@ namespace BottleBattle
             GUI.Label(addButton, "+", coinPlusText);
             if (GUI.Button(addButton, GUIContent.none, GUIStyle.none))
             {
-                ShowStatus("COIN SHOP COMING SOON");
+                ShowStatus(Loc.T("COIN SHOP COMING SOON", "JETON MAĞAZASI YAKINDA"));
             }
         }
 
@@ -246,18 +252,18 @@ namespace BottleBattle
                 return;
             }
 
-            GUI.Label(new Rect(210f, 58f, 660f, 110f), "SETTINGS", settingsTitleText);
+            GUI.Label(new Rect(210f, 58f, 660f, 110f), Loc.T("SETTINGS", "AYARLAR"), settingsTitleText);
 
             DrawVolumeSetting(
                 new Rect(90f, 290f, 900f, 330f),
-                "MUSIC VOLUME",
+                Loc.T("MUSIC VOLUME", "MÜZİK SESİ"),
                 Coral,
                 BackgroundMusicController.Volume,
                 BackgroundMusicController.SetVolume);
 
             DrawVolumeSetting(
                 new Rect(90f, 675f, 900f, 330f),
-                "SOUND EFFECTS",
+                Loc.T("SOUND EFFECTS", "SES EFEKTLERİ"),
                 Cyan,
                 BackgroundMusicController.SoundEffectsVolume,
                 BackgroundMusicController.SetSoundEffectsVolume);
@@ -273,34 +279,56 @@ namespace BottleBattle
             DrawRoundedPanel(languageCard, White, CreamDark, 36);
             GUI.Label(
                 new Rect(languageCard.x + 55f, languageCard.y + 32f, 790f, 64f),
-                "LANGUAGE",
+                Loc.T("LANGUAGE", "DİL"),
                 settingLabelText);
 
-            Rect selector = new(languageCard.x + 55f, languageCard.y + 120f, 790f, 150f);
-            DrawRoundedPanel(selector, Cream, CreamDark, 28);
-            GUI.DrawTexture(
-                new Rect(selector.x + 34f, selector.y + 26f, 142f, 96f),
+            const float optionGap = 24f;
+            float optionWidth = (790f - optionGap) * 0.5f;
+            DrawLanguageOption(
+                new Rect(languageCard.x + 55f, languageCard.y + 120f, optionWidth, 150f),
+                GameLanguage.English,
                 GetUkFlagTexture(),
-                ScaleMode.StretchToFill,
-                true);
-            GUI.Label(
-                new Rect(selector.x + 205f, selector.y + 27f, 430f, 92f),
-                "ENGLISH",
-                languageText);
-            GUI.color = Lime;
-            DrawCircle(new Rect(selector.x + 687f, selector.y + 46f, 58f, 58f));
-            GUI.color = White;
-            GUI.Label(new Rect(selector.x + 687f, selector.y + 44f, 58f, 58f), "OK", settingsHintText);
+                "ENGLISH");
+            DrawLanguageOption(
+                new Rect(languageCard.x + 55f + optionWidth + optionGap, languageCard.y + 120f, optionWidth, 150f),
+                GameLanguage.Turkish,
+                GetTurkishFlagTexture(),
+                "TÜRKÇE");
 
             GUI.Label(
                 new Rect(languageCard.x + 60f, languageCard.y + 296f, 780f, 54f),
-                "MORE LANGUAGES COMING SOON",
+                Loc.T("TAP A LANGUAGE TO SWITCH", "DEĞİŞTİRMEK İÇİN BİR DİLE DOKUN"),
                 settingsHintText);
 
             GUI.Label(
                 new Rect(130f, 1575f, 820f, 70f),
-                "YOUR SETTINGS ARE SAVED AUTOMATICALLY",
+                Loc.T("YOUR SETTINGS ARE SAVED AUTOMATICALLY", "AYARLARIN OTOMATİK OLARAK KAYDEDİLİR"),
                 settingsHintText);
+        }
+
+        private void DrawLanguageOption(Rect rect, GameLanguage language, Texture2D flag, string name)
+        {
+            bool selected = Loc.Language == language;
+            DrawRoundedPanel(rect, selected ? Html("#EAF6DA") : Cream, selected ? Lime : CreamDark, 28);
+            GUI.DrawTexture(
+                new Rect(rect.x + 24f, rect.y + 43f, 96f, 64f),
+                flag,
+                ScaleMode.StretchToFill,
+                true);
+            GUI.Label(new Rect(rect.x + 138f, rect.y + 27f, rect.width - 150f, 92f), name, languageText);
+
+            if (selected)
+            {
+                GUI.color = Lime;
+                DrawCircle(new Rect(rect.xMax - 34f, rect.y - 14f, 44f, 44f));
+                GUI.color = White;
+                GUI.Label(new Rect(rect.xMax - 34f, rect.y - 15f, 44f, 44f), "✓", settingsHintText);
+            }
+
+            if (!selected && GUI.Button(rect, GUIContent.none, GUIStyle.none))
+            {
+                Loc.Language = language;
+            }
         }
 
         private void DrawVolumeSetting(
@@ -585,7 +613,7 @@ namespace BottleBattle
         {
             if (DrawRoundedButton(
                     new Rect(124f, 1088f, 832f, 152f),
-                    "PLAY",
+                    Loc.T("PLAY", "OYNA"),
                     Coral,
                     Darken(Coral, 0.24f),
                     buttonText))
@@ -596,7 +624,7 @@ namespace BottleBattle
 
             if (DrawRoundedButton(
                     new Rect(124f, 1264f, 832f, 152f),
-                    "PLAY ONLINE",
+                    Loc.T("PLAY ONLINE", "ÇEVRİMİÇİ OYNA"),
                     Cyan,
                     Darken(Cyan, 0.25f),
                     buttonText))
@@ -611,7 +639,7 @@ namespace BottleBattle
 
             if (DrawRoundedButton(
                     new Rect(190f, 1447f, 700f, 120f),
-                    "▣   DAILY PUZZLE",
+                    Loc.T("▣   DAILY PUZZLE", "GÜNLÜK BULMACA"),
                     Cream,
                     CreamDark,
                     secondaryButtonText))
@@ -794,6 +822,75 @@ namespace BottleBattle
             return texture;
         }
 
+        private Texture2D GetTurkishFlagTexture()
+        {
+            if (turkishFlagTexture != null)
+            {
+                return turkishFlagTexture;
+            }
+
+            const int width = 150;
+            const int height = 100;
+            Color flagRed = Html("#E30A17");
+            var pixels = new Color[width * height];
+
+            // Crescent and star proportions follow the official flag, scaled to the height.
+            float g = height;
+            var outerCenter = new Vector2(0.5f * g, 0.5f * g);
+            float outerRadius = 0.25f * g;
+            var innerCenter = new Vector2(0.5625f * g, 0.5f * g);
+            float innerRadius = 0.2f * g;
+            var starCenter = new Vector2(0.854f * g, 0.5f * g);
+            float starRadius = 0.125f * g;
+            var star = new Vector2[10];
+            for (int point = 0; point < 10; point++)
+            {
+                // First point faces the crescent's opening (pointing left).
+                float angle = Mathf.PI + point * Mathf.PI / 5f;
+                float radius = point % 2 == 0 ? starRadius : starRadius * 0.382f;
+                star[point] = starCenter + new Vector2(Mathf.Cos(angle), Mathf.Sin(angle)) * radius;
+            }
+
+            for (int y = 0; y < height; y++)
+            {
+                for (int x = 0; x < width; x++)
+                {
+                    var p = new Vector2(x + 0.5f, y + 0.5f);
+                    bool crescent = Vector2.Distance(p, outerCenter) <= outerRadius &&
+                                    Vector2.Distance(p, innerCenter) > innerRadius;
+                    pixels[y * width + x] = crescent || InsidePolygon(p, star) ? White : flagRed;
+                }
+            }
+
+            turkishFlagTexture = new Texture2D(width, height, TextureFormat.RGBA32, false)
+            {
+                name = "Turkish-Language-Flag",
+                filterMode = FilterMode.Bilinear,
+                wrapMode = TextureWrapMode.Clamp,
+                hideFlags = HideFlags.HideAndDontSave
+            };
+            turkishFlagTexture.SetPixels(pixels);
+            turkishFlagTexture.Apply(false, true);
+            generatedTextures.Add(turkishFlagTexture);
+            return turkishFlagTexture;
+        }
+
+        private static bool InsidePolygon(Vector2 point, Vector2[] polygon)
+        {
+            bool inside = false;
+            for (int i = 0, j = polygon.Length - 1; i < polygon.Length; j = i++)
+            {
+                if ((polygon[i].y > point.y) != (polygon[j].y > point.y) &&
+                    point.x < (polygon[j].x - polygon[i].x) * (point.y - polygon[i].y) /
+                    (polygon[j].y - polygon[i].y) + polygon[i].x)
+                {
+                    inside = !inside;
+                }
+            }
+
+            return inside;
+        }
+
         private Texture2D GetUkFlagTexture()
         {
             if (ukFlagTexture != null)
@@ -899,8 +996,8 @@ namespace BottleBattle
             settingsHintText = CreateTextStyle(22, Navy, FontStyle.Bold, TextAnchor.MiddleCenter);
 
             // Playful display face for the logo, buttons and page titles.
-            titleCoral.font = UiKit.Display;
-            titleNavy.font = UiKit.Display;
+            titleCoral.font = UiKit.LogoFont;
+            titleNavy.font = UiKit.LogoFont;
             buttonText.font = UiKit.Display;
             secondaryButtonText.font = UiKit.Display;
             settingsTitleText.font = UiKit.Display;

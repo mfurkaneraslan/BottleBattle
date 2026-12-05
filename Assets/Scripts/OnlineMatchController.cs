@@ -213,7 +213,7 @@ namespace BottleBattle
                     response => waitingResponse = response);
                 if (!waitingResponse.Success)
                 {
-                    SetError("Unable to reach matchmaking. Please try again.");
+                    SetError(Loc.T("Unable to reach matchmaking. Please try again.", "Eşleştirmeye ulaşılamadı. Lütfen tekrar dene."));
                     yield break;
                 }
 
@@ -233,7 +233,7 @@ namespace BottleBattle
                         response => placeResponse = response);
                     if (!placeResponse.Success && placeResponse.StatusCode != 412)
                     {
-                        SetError("Unable to enter matchmaking. Please try again.");
+                        SetError(Loc.T("Unable to enter matchmaking. Please try again.", "Eşleştirmeye girilemedi. Lütfen tekrar dene."));
                         yield break;
                     }
                 }
@@ -307,7 +307,7 @@ namespace BottleBattle
                 response => roomResponse = response);
             if (!roomResponse.Success)
             {
-                SetError("Unable to create the match room.");
+                SetError(Loc.T("Unable to create the match room.", "Maç odası oluşturulamadı."));
                 yield break;
             }
 
@@ -319,7 +319,7 @@ namespace BottleBattle
                 response => secondAssignment = response);
             if (!firstAssignment.Success || !secondAssignment.Success)
             {
-                SetError("Unable to connect both players to the room.");
+                SetError(Loc.T("Unable to connect both players to the room.", "Oyuncular odaya bağlanamadı."));
                 yield break;
             }
 
@@ -505,7 +505,7 @@ namespace BottleBattle
             DrawCircle(new Rect(940f, 1280f, 220f, 220f));
             GUI.color = White;
 
-            GUI.Label(new Rect(150f, 230f, 780f, 100f), "ONLINE MATCH", titleStyle);
+            GUI.Label(new Rect(150f, 230f, 780f, 100f), Loc.T("ONLINE MATCH", "ÇEVRİMİÇİ MAÇ"), titleStyle);
             DrawPanel(new Rect(120f, 440f, 840f, 800f), White, CreamDark);
 
             if (state == ScreenState.Searching)
@@ -516,27 +516,27 @@ namespace BottleBattle
                 GUI.color = Cream;
                 DrawCircle(new Rect(475f, 600f, 130f, 130f));
                 GUI.color = White;
-                GUI.Label(new Rect(190f, 825f, 700f, 75f), "SEARCHING FOR AN OPPONENT", statusStyle);
+                GUI.Label(new Rect(190f, 825f, 700f, 75f), Loc.T("SEARCHING FOR AN OPPONENT", "RAKİP ARANIYOR"), statusStyle);
                 int dots = 1 + Mathf.FloorToInt(Time.unscaledTime * 1.5f) % 3;
                 GUI.Label(new Rect(250f, 905f, 580f, 65f), new string('.', dots), titleStyle);
                 GUI.Label(
                     new Rect(225f, 1000f, 630f, 60f),
-                    $"WAITING: {Mathf.FloorToInt(Time.unscaledTime - searchStartedAt)}s",
+                    Loc.T($"WAITING: {Mathf.FloorToInt(Time.unscaledTime - searchStartedAt)}s", $"BEKLENİYOR: {Mathf.FloorToInt(Time.unscaledTime - searchStartedAt)} sn"),
                     smallStyle);
-                if (DrawButton(new Rect(280f, 1100f, 520f, 120f), "CANCEL", Coral))
+                if (DrawButton(new Rect(280f, 1100f, 520f, 120f), Loc.T("CANCEL", "İPTAL"), Coral))
                 {
                     CancelSearch();
                 }
             }
             else
             {
-                GUI.Label(new Rect(210f, 600f, 660f, 90f), "CONNECTION ERROR", statusStyle);
+                GUI.Label(new Rect(210f, 600f, 660f, 90f), Loc.T("CONNECTION ERROR", "BAĞLANTI HATASI"), statusStyle);
                 GUI.Label(new Rect(210f, 730f, 660f, 160f), errorMessage, smallStyle);
-                if (DrawButton(new Rect(220f, 1000f, 300f, 120f), "MENU", Coral))
+                if (DrawButton(new Rect(220f, 1000f, 300f, 120f), Loc.T("MENU", "MENÜ"), Coral))
                 {
                     CancelSearch();
                 }
-                if (DrawButton(new Rect(560f, 1000f, 300f, 120f), "RETRY", Cyan))
+                if (DrawButton(new Rect(560f, 1000f, 300f, 120f), Loc.T("RETRY", "TEKRAR DENE"), Cyan))
                 {
                     BeginSearch();
                 }

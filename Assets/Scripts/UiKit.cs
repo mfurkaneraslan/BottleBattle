@@ -61,7 +61,11 @@ namespace BottleBattle
             (71, 100, "THE WAREHOUSE")
         };
 
-        public static Font Display => displayFont != null ? displayFont : displayFont = LoadFont("Fonts/Fredoka-SemiBold");
+        /// <summary>Fredoka, always: used for the "BOTTLE BATTLE" logo.</summary>
+        public static Font LogoFont => displayFont != null ? displayFont : displayFont = LoadFont("Fonts/Fredoka-SemiBold");
+
+        /// <summary>Display face for titles and buttons. Fredoka has no Ğ, Ş or İ, so Turkish uses Inter.</summary>
+        public static Font Display => Loc.Turkish ? Body : LogoFont;
         public static Font Body => bodyFont != null ? bodyFont : bodyFont = LoadFont("Fonts/Inter-Bold");
 
         public static int ChapterCount => Chapters.Length;
@@ -90,9 +94,11 @@ namespace BottleBattle
 
         public static int ChapterFirstLevel(int chapter) => Chapters[chapter].first;
         public static int ChapterLastLevel(int chapter) => Chapters[chapter].last;
-        public static string ChapterName(int chapter) => Chapters[chapter].name;
+        public static string ChapterName(int chapter) => Loc.Turkish ? ChapterNamesTr[chapter] : Chapters[chapter].name;
 
-        public static string Moves(int count) => count == 1 ? "1 MOVE" : $"{count} MOVES";
+        private static readonly string[] ChapterNamesTr = { "MUTFAK", "KİLER", "KÖŞE BAKKALI", "KAFE", "PAZAR", "DEPO" };
+
+        public static string Moves(int count) => Loc.Turkish ? $"{count} HAMLE" : count == 1 ? "1 MOVE" : $"{count} MOVES";
 
         /// <summary>A text style using Fredoka (display) or Inter Bold (body). Cached per combination.</summary>
         public static GUIStyle Text(
@@ -102,7 +108,7 @@ namespace BottleBattle
             TextAnchor anchor = TextAnchor.MiddleCenter,
             bool wrap = false)
         {
-            string key = $"{size}-{ColorUtility.ToHtmlStringRGBA(color)}-{display}-{(int)anchor}-{wrap}";
+            string key = $"{size}-{ColorUtility.ToHtmlStringRGBA(color)}-{display}-{(int)anchor}-{wrap}-{Loc.Turkish}";
             if (TextStyles.TryGetValue(key, out GUIStyle style))
             {
                 return style;

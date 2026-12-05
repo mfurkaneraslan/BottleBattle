@@ -178,7 +178,7 @@ namespace BottleBattle
                 ReturnToMenu();
             }
 
-            GUI.Label(new Rect(190f, 50f, 560f, 100f), "LEVELS", UiKit.Text(76, UiKit.Navy, true));
+            GUI.Label(new Rect(190f, 50f, 560f, 100f), Loc.T("LEVELS", "SEVİYELER"), UiKit.Text(76, UiKit.Navy, true));
 
             int totalStars = 0;
             for (int level = 1; level <= FinalLevel; level++)
@@ -246,7 +246,7 @@ namespace BottleBattle
                 Vector2 center = nodeCenters[unlocked];
                 Rect tag = new(center.x - 92f, center.y - CurrentNodeSize * 0.5f - 104f, 184f, 72f);
                 UiKit.RaisedPanel(tag, UiKit.Lime, UiKit.LimeDark, 36f, 8f);
-                GUI.Label(tag, "PLAY!", UiKit.Text(40, Color.white, true));
+                GUI.Label(tag, Loc.T("PLAY!", "OYNA!"), UiKit.Text(40, Color.white, true));
             }
 
             GUI.EndScrollView();
@@ -351,7 +351,7 @@ namespace BottleBattle
             float textX = card.x + 300f;
             GUI.Label(
                 new Rect(textX, card.y + 30f, 520f, 44f),
-                $"CHAPTER {chapter + 1} · LEVELS {first}–{last}",
+                Loc.T($"CHAPTER {chapter + 1} · LEVELS {first}–{last}", $"BÖLÜM {chapter + 1} · SEVİYE {first}–{last}"),
                 UiKit.Text(28, UiKit.NavyLight, false, TextAnchor.MiddleLeft));
             GUI.Label(
                 new Rect(textX, card.y + 74f, 620f, 80f),

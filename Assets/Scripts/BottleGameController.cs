@@ -119,6 +119,12 @@ namespace BottleBattle
         private string hintMessage = string.Empty;
         private string dailyPuzzleDateKey = string.Empty;
         private string dailyPuzzleDateLabel = string.Empty;
+
+        private static readonly string[] TurkishMonths =
+        {
+            "OCAK", "ŞUBAT", "MART", "NİSAN", "MAYIS", "HAZİRAN",
+            "TEMMUZ", "AĞUSTOS", "EYLÜL", "EKİM", "KASIM", "ARALIK"
+        };
         private OnlineMatchController onlineSession;
         private float tutorialResultUntil;
         private float hintMessageUntil;
@@ -273,7 +279,9 @@ namespace BottleBattle
             onlinePuzzleMode = false;
             onlineSession = null;
             dailyPuzzleDateKey = newDateKey;
-            dailyPuzzleDateLabel = today.ToString("MMM dd", CultureInfo.InvariantCulture).ToUpperInvariant();
+            dailyPuzzleDateLabel = Loc.Turkish
+                ? $"{today.Day} {TurkishMonths[today.Month - 1]}"
+                : today.ToString("MMM dd", CultureInfo.InvariantCulture).ToUpperInvariant();
             dailyRewardAlreadyClaimed = PlayerPrefs.GetInt(DailyRewardKeyPrefix + dailyPuzzleDateKey, 0) == 1;
 
             completed = false;
@@ -562,7 +570,7 @@ namespace BottleBattle
             {
                 if (tutorialActive && tutorialStage < 3)
                 {
-                    tutorialMessage = "COMPLETE THE HIGHLIGHTED TUTORIAL MOVE FIRST.";
+                    tutorialMessage = Loc.T("COMPLETE THE HIGHLIGHTED TUTORIAL MOVE FIRST.", "ÖNCE VURGULANAN EĞİTİM HAMLESİNİ YAP.");
                 }
                 else if (onlinePuzzleMode && onlineSession != null)
                 {
@@ -575,13 +583,13 @@ namespace BottleBattle
                 }
             }
 
-            string title = onlinePuzzleMode ? "ONLINE MATCH" : dailyPuzzleMode ? "DAILY PUZZLE" : $"LEVEL {currentLevel}";
+            string title = onlinePuzzleMode ? Loc.T("ONLINE MATCH", "ÇEVRİMİÇİ MAÇ") : dailyPuzzleMode ? Loc.T("DAILY PUZZLE", "GÜNLÜK BULMACA") : Loc.T($"LEVEL {currentLevel}", $"SEVİYE {currentLevel}");
             int chapter = UiKit.ChapterOf(currentLevel);
             string subtitle = onlinePuzzleMode
-                ? "FIRST TO FINISH WINS"
+                ? Loc.T("FIRST TO FINISH WINS", "İLK BİTİREN KAZANIR")
                 : dailyPuzzleMode
                     ? dailyPuzzleDateLabel
-                    : $"CHAPTER {chapter + 1} · {UiKit.ChapterName(chapter)}";
+                    : Loc.T($"CHAPTER {chapter + 1} · {UiKit.ChapterName(chapter)}", $"BÖLÜM {chapter + 1} · {UiKit.ChapterName(chapter)}");
             GUI.Label(
                 new Rect(190f, 44f, 570f, 84f),
                 title,
@@ -620,7 +628,7 @@ namespace BottleBattle
             x += totalWidth + 26f;
             GUI.Label(
                 new Rect(x, card.y + 48f, 440f, 84f),
-                "IN THE RIGHT PLACE",
+                Loc.T("IN THE RIGHT PLACE", "DOĞRU YERDE"),
                 UiKit.Text(32, UiKit.Navy, false, TextAnchor.MiddleLeft));
 
             if (Time.unscaledTime < correctDeltaUntil)
@@ -652,18 +660,18 @@ namespace BottleBattle
             string goalText;
             if (onlinePuzzleMode)
             {
-                movesText = $"MOVES  {moveCount}";
-                goalText = "NO MOVE LIMIT";
+                movesText = Loc.T($"MOVES  {moveCount}", $"HAMLE  {moveCount}");
+                goalText = Loc.T("NO MOVE LIMIT", "HAMLE SINIRI YOK");
             }
             else
             {
                 // Show how many moves are left, and the best star count still reachable.
-                movesText = $"{UiKit.Moves(Mathf.Max(0, moveLimit - moveCount))} LEFT";
+                movesText = Loc.T($"{UiKit.Moves(Mathf.Max(0, moveLimit - moveCount))} LEFT", $"{UiKit.Moves(Mathf.Max(0, moveLimit - moveCount))} KALDI");
                 int reachable = CalculateStars(moveCount + 1);
                 int upTo = GetStarLimit(reachable);
                 goalText = reachable > 1
-                    ? $"{reachable}★ IN {upTo} OR FEWER"
-                    : $"1★ UP TO {upTo}";
+                    ? Loc.T($"{reachable}★ IN {upTo} OR FEWER", $"{reachable}★ EN FAZLA {upTo} HAMLE")
+                    : Loc.T($"1★ UP TO {upTo}", $"1★ EN FAZLA {upTo} HAMLE");
             }
             GUI.Label(
                 new Rect(card.x + 48f, card.y + 212f, 440f, 56f),
@@ -680,7 +688,7 @@ namespace BottleBattle
             DrawStatusCard();
             DrawShelfArea(UpperTop, UpperBase, currentOrder, revealColors: true, interactive: true);
 
-            string dividerText = completed ? "PERFECT ORDER!" : failed ? "OUT OF MOVES" : "MATCH THIS ORDER";
+            string dividerText = completed ? Loc.T("PERFECT ORDER!", "MÜKEMMEL SIRA!") : failed ? Loc.T("OUT OF MOVES", "HAMLE KALMADI") : Loc.T("MATCH THIS ORDER", "BU SIRAYI BUL");
             Color dividerColor = completed ? UiKit.LimeText : failed ? UiKit.CoralDark : UiKit.Brown;
             GUIStyle dividerStyle = UiKit.Text(40, dividerColor, true);
             float textWidth = dividerStyle.CalcSize(new GUIContent(dividerText)).x + 56f;
@@ -1095,7 +1103,7 @@ namespace BottleBattle
                     if (tutorialActive && tutorialStage == 0)
                     {
                         tutorialStage = 1;
-                        tutorialMessage = "DROP IT ON THE OTHER HIGHLIGHTED BOTTLE.";
+                        tutorialMessage = Loc.T("DROP IT ON THE OTHER HIGHLIGHTED BOTTLE.", "DİĞER VURGULANAN ŞİŞENİN ÜSTÜNE BIRAK.");
                     }
                     guiEvent.Use();
                     break;
@@ -1113,7 +1121,7 @@ namespace BottleBattle
                 {
                     draggedIndex = -1;
                     tutorialStage = 0;
-                    tutorialMessage = "DRAG THE HIGHLIGHTED BOTTLE. ONLY THE GLOWING TARGET WILL WORK.";
+                    tutorialMessage = Loc.T("DRAG THE HIGHLIGHTED BOTTLE. ONLY THE GLOWING TARGET WILL WORK.", "VURGULANAN ŞİŞEYİ SÜRÜKLE. SADECE PARLAYAN HEDEF ÇALIŞIR.");
                     guiEvent.Use();
                     return;
                 }
@@ -1397,9 +1405,9 @@ namespace BottleBattle
 
             tutorialMessage = currentLevel switch
             {
-                1 => "DRAG THE HIGHLIGHTED BOTTLE.",
-                2 => "MAKE THIS SWAP AND WATCH THE CORRECT COUNT INCREASE BY ONE.",
-                _ => "MAKE THIS SWAP. THE CORRECT COUNT WILL NOT CHANGE."
+                1 => Loc.T("DRAG THE HIGHLIGHTED BOTTLE.", "VURGULANAN ŞİŞEYİ SÜRÜKLE."),
+                2 => Loc.T("MAKE THIS SWAP AND WATCH THE CORRECT COUNT INCREASE BY ONE.", "BU DEĞİŞİMİ YAP VE DOĞRU SAYISININ BİR ARTTIĞINI GÖR."),
+                _ => Loc.T("MAKE THIS SWAP. THE CORRECT COUNT WILL NOT CHANGE.", "BU DEĞİŞİMİ YAP. DOĞRU SAYISI DEĞİŞMEYECEK.")
             };
         }
 
@@ -1413,8 +1421,8 @@ namespace BottleBattle
             tutorialStage = 3;
             tutorialMessage = currentLevel switch
             {
-                2 => "NOW USE THE CORRECT COUNT AS A CLUE AND FINISH THE ORDER.",
-                3 => "USE +2, +1 AND NO CHANGE AS CLUES TO FIND THE FULL ORDER.",
+                2 => Loc.T("NOW USE THE CORRECT COUNT AS A CLUE AND FINISH THE ORDER.", "ŞİMDİ DOĞRU SAYISINI İPUCU OLARAK KULLAN VE SIRAYI TAMAMLA."),
+                3 => Loc.T("USE +2, +1 AND NO CHANGE AS CLUES TO FIND THE FULL ORDER.", "TÜM SIRAYI BULMAK İÇİN +2, +1 VE DEĞİŞMEDİ İPUÇLARINI KULLAN."),
                 _ => tutorialMessage
             };
         }
@@ -1428,10 +1436,10 @@ namespace BottleBattle
 
             tutorialMessage = correctDelta switch
             {
-                2 => "+2 CORRECT: BOTH SWAPPED BOTTLES ARE NOW IN THE RIGHT PLACE.",
-                1 => "+1 CORRECT: ONE OF THE TWO SWAPPED BOTTLES IS NOW RIGHT.",
-                0 => "NO CHANGE: BOTH SWAPPED BOTTLES ARE STILL IN THE WRONG PLACE.",
-                _ => "CORRECT WENT DOWN: TRY A DIFFERENT PAIR OF BOTTLES."
+                2 => Loc.T("+2 CORRECT: BOTH SWAPPED BOTTLES ARE NOW IN THE RIGHT PLACE.", "+2 DOĞRU: YER DEĞİŞTİREN İKİ ŞİŞE DE ARTIK DOĞRU YERDE."),
+                1 => Loc.T("+1 CORRECT: ONE OF THE TWO SWAPPED BOTTLES IS NOW RIGHT.", "+1 DOĞRU: YER DEĞİŞTİREN ŞİŞELERDEN BİRİ ARTIK DOĞRU YERDE."),
+                0 => Loc.T("NO CHANGE: BOTH SWAPPED BOTTLES ARE STILL IN THE WRONG PLACE.", "DEĞİŞMEDİ: YER DEĞİŞTİREN İKİ ŞİŞE DE HÂLÂ YANLIŞ YERDE."),
+                _ => Loc.T("CORRECT WENT DOWN: TRY A DIFFERENT PAIR OF BOTTLES.", "DOĞRU SAYISI AZALDI: BAŞKA BİR ŞİŞE ÇİFTİ DENE.")
             };
         }
 
@@ -1445,11 +1453,11 @@ namespace BottleBattle
 
             if (!completed && tutorialStage == 0 && tutorialSourceIndex < upperBottleRects.Count)
             {
-                DrawTutorialBottle(tutorialSourceIndex, "DRAG");
+                DrawTutorialBottle(tutorialSourceIndex, Loc.T("DRAG", "SÜRÜKLE"));
             }
             else if (!completed && tutorialStage == 1 && tutorialTargetIndex < upperBottleRects.Count)
             {
-                DrawTutorialBottle(tutorialTargetIndex, "DROP HERE");
+                DrawTutorialBottle(tutorialTargetIndex, Loc.T("DROP HERE", "BURAYA BIRAK"));
                 if (draggedIndex >= 0 && draggedIndex < upperBottleRects.Count)
                 {
                     Rect draggedRect = GetDraggedRect(upperBottleRects[draggedIndex], UpperTop, UpperBase);
@@ -1466,7 +1474,7 @@ namespace BottleBattle
             UiKit.RaisedPanel(panel, UiKit.Cream, UiKit.CardShadow, 60f, 14f);
             Rect badge = new(panel.center.x - 210f, panel.y - 40f, 420f, 80f);
             UiKit.Panel(badge, UiKit.Coral, 40f);
-            GUI.Label(badge, $"TUTORIAL  {currentLevel} / 3", UiKit.Text(40, White, true));
+            GUI.Label(badge, Loc.T($"TUTORIAL  {currentLevel} / 3", $"EĞİTİM  {currentLevel} / 3"), UiKit.Text(40, White, true));
             GUI.Label(
                 new Rect(panel.x + 50f, panel.y + 50f, panel.width - 100f, panel.height - 70f),
                 tutorialMessage,
@@ -1504,8 +1512,8 @@ namespace BottleBattle
                 GUI.Label(
                     new Rect(80f, 1650f, 920f, 120f),
                     onlinePuzzleMode
-                        ? "FINISH THE ORDER BEFORE YOUR OPPONENT"
-                        : "DRAG A BOTTLE ONTO ANOTHER TO SWAP THEM",
+                        ? Loc.T("FINISH THE ORDER BEFORE YOUR OPPONENT", "SIRAYI RAKİBİNDEN ÖNCE TAMAMLA")
+                        : Loc.T("DRAG A BOTTLE ONTO ANOTHER TO SWAP THEM", "YER DEĞİŞTİRMEK İÇİN ŞİŞEYİ DİĞERİNİN ÜSTÜNE SÜRÜKLE"),
                     UiKit.Text(32, UiKit.Muted, false, TextAnchor.MiddleCenter, true));
                 return;
             }
@@ -1573,7 +1581,7 @@ namespace BottleBattle
         {
             UiKit.DrawOverlay(DesignWidth, DesignHeight);
             Rect card = new(60f, 330f, 960f, 1250f);
-            UiKit.BannerCard(card, "HINTS", UiKit.Navy, Darken(UiKit.Navy, 0.08f));
+            UiKit.BannerCard(card, Loc.T("HINTS", "İPUÇLARI"), UiKit.Navy, Darken(UiKit.Navy, 0.08f));
 
             if (UiKit.Button(
                     new Rect(card.xMax - 132f, card.y + 28f, 100f, 100f),
@@ -1599,29 +1607,29 @@ namespace BottleBattle
             bool weakerHintsUnavailable = fullRevealHintPurchased;
             DrawHintOption(
                 new Rect(card.x + 50f, card.y + 240f, card.width - 100f, 250f),
-                "REVEAL 1 BOTTLE",
-                "Shows where one misplaced bottle belongs.",
+                Loc.T("REVEAL 1 BOTTLE", "1 ŞİŞE GÖSTER"),
+                Loc.T("Shows where one misplaced bottle belongs.", "Yanlış yerdeki bir şişenin yerini gösterir."),
                 30,
                 singleBottleHintPurchased || weakerHintsUnavailable,
                 TryPurchaseSingleBottleHint);
             DrawHintOption(
                 new Rect(card.x + 50f, card.y + 520f, card.width - 100f, 250f),
-                "REVEAL HALF THE SHAPES",
-                "Shows the outline of half the hidden bottles.",
+                Loc.T("REVEAL HALF THE SHAPES", "ŞEKİLLERİN YARISINI GÖSTER"),
+                Loc.T("Shows the outline of half the hidden bottles.", "Gizli şişelerin yarısının şeklini gösterir."),
                 60,
                 shapeHintPurchased || weakerHintsUnavailable,
                 TryPurchaseShapeHint);
             DrawHintOption(
                 new Rect(card.x + 50f, card.y + 800f, card.width - 100f, 250f),
-                "REVEAL FULL ORDER",
-                "Shows every hidden bottle in full colour.",
+                Loc.T("REVEAL FULL ORDER", "TÜM SIRAYI GÖSTER"),
+                Loc.T("Shows every hidden bottle in full colour.", "Tüm gizli şişeleri renkleriyle gösterir."),
                 100,
                 fullRevealHintPurchased,
                 TryPurchaseFullRevealHint);
 
             string footer = Time.unscaledTime < hintMessageUntil && !string.IsNullOrEmpty(hintMessage)
                 ? hintMessage
-                : "Choose a hint to help with this level.";
+                : Loc.T("Choose a hint to help with this level.", "Bu seviye için bir ipucu seç.");
             GUI.Label(
                 new Rect(card.x + 60f, card.y + 1090f, card.width - 120f, 110f),
                 footer,
@@ -1665,7 +1673,7 @@ namespace BottleBattle
 
             if (purchased)
             {
-                GUI.Label(priceButton, "USED", UiKit.Text(40, UiKit.Muted, true));
+                GUI.Label(priceButton, Loc.T("USED", "KULLANILDI"), UiKit.Text(40, UiKit.Muted, true));
             }
             else
             {
@@ -1696,20 +1704,20 @@ namespace BottleBattle
 
             if (availableSlots.Count == 0)
             {
-                ShowHintMessage("There are no hidden misplaced bottles left to reveal.");
+                ShowHintMessage(Loc.T("There are no hidden misplaced bottles left to reveal.", "Gösterilecek yanlış yerde gizli şişe kalmadı."));
                 return;
             }
 
             if (!CoinWallet.TrySpend(30))
             {
-                ShowHintMessage("Not enough coins.");
+                ShowHintMessage(Loc.T("Not enough coins.", "Yeterli jeton yok."));
                 return;
             }
 
             int selected = availableSlots[(currentLevel + moveCount) % availableSlots.Count];
             colorHintSlots.Add(selected);
             singleBottleHintPurchased = true;
-            ShowHintMessage("One bottle position has been revealed!");
+            ShowHintMessage(Loc.T("One bottle position has been revealed!", "Bir şişenin yeri gösterildi!"));
             hintPopupOpen = false;
         }
 
@@ -1717,7 +1725,7 @@ namespace BottleBattle
         {
             if (!CoinWallet.TrySpend(60))
             {
-                ShowHintMessage("Not enough coins.");
+                ShowHintMessage(Loc.T("Not enough coins.", "Yeterli jeton yok."));
                 return;
             }
 
@@ -1733,7 +1741,7 @@ namespace BottleBattle
                 shapeHintSlots.Add(slots[index]);
             }
             shapeHintPurchased = true;
-            ShowHintMessage("Half of the target bottle shapes are now visible!");
+            ShowHintMessage(Loc.T("Half of the target bottle shapes are now visible!", "Hedef şişe şekillerinin yarısı artık görünüyor!"));
             hintPopupOpen = false;
         }
 
@@ -1741,12 +1749,12 @@ namespace BottleBattle
         {
             if (!CoinWallet.TrySpend(100))
             {
-                ShowHintMessage("Not enough coins.");
+                ShowHintMessage(Loc.T("Not enough coins.", "Yeterli jeton yok."));
                 return;
             }
 
             fullRevealHintPurchased = true;
-            ShowHintMessage("The full target order has been revealed!");
+            ShowHintMessage(Loc.T("The full target order has been revealed!", "Hedef sıranın tamamı gösterildi!"));
             hintPopupOpen = false;
         }
 
@@ -1761,9 +1769,9 @@ namespace BottleBattle
             UiKit.DrawOverlay(DesignWidth, DesignHeight);
             Rect card = new(120f, 760f, 840f, 380f);
             UiKit.RaisedPanel(card, UiKit.Cream, UiKit.CardShadow, 70f, 18f);
-            GUI.Label(new Rect(card.x, card.y + 60f, card.width, 90f), "ORDER COMPLETE!", UiKit.Text(64, UiKit.Navy, true));
-            GUI.Label(new Rect(card.x, card.y + 170f, card.width, 50f), "CHECKING WHO FINISHED FIRST...", UiKit.Text(30, UiKit.Muted));
-            GUI.Label(new Rect(card.x, card.y + 240f, card.width, 60f), $"YOU USED {UiKit.Moves(moveCount)}", UiKit.Text(34, UiKit.Navy));
+            GUI.Label(new Rect(card.x, card.y + 60f, card.width, 90f), Loc.T("ORDER COMPLETE!", "SIRA TAMAM!"), UiKit.Text(64, UiKit.Navy, true));
+            GUI.Label(new Rect(card.x, card.y + 170f, card.width, 50f), Loc.T("CHECKING WHO FINISHED FIRST...", "İLK KİMİN BİTİRDİĞİNE BAKILIYOR..."), UiKit.Text(30, UiKit.Muted));
+            GUI.Label(new Rect(card.x, card.y + 240f, card.width, 60f), Loc.T($"YOU USED {UiKit.Moves(moveCount)}", $"{UiKit.Moves(moveCount)} KULLANDIN"), UiKit.Text(34, UiKit.Navy));
         }
 
         private void DrawOnlineResultPopup()
@@ -1772,16 +1780,16 @@ namespace BottleBattle
             Rect card = new(60f, 600f, 960f, 720f);
             UiKit.BannerCard(
                 card,
-                onlinePlayerWon ? "YOU WIN!" : "OPPONENT WINS",
+                onlinePlayerWon ? Loc.T("YOU WIN!", "KAZANDIN!") : Loc.T("OPPONENT WINS", "RAKİP KAZANDI"),
                 onlinePlayerWon ? UiKit.Lime : UiKit.Coral,
                 onlinePlayerWon ? UiKit.LimeDark : UiKit.CoralDark);
             GUI.Label(
                 new Rect(card.x, card.y + 120f, card.width, 80f),
-                onlinePlayerWon ? "YOU FINISHED FIRST" : "BETTER LUCK NEXT MATCH",
+                onlinePlayerWon ? Loc.T("YOU FINISHED FIRST", "İLK SEN BİTİRDİN") : Loc.T("BETTER LUCK NEXT MATCH", "SONRAKİ MAÇTA BOL ŞANS"),
                 UiKit.Text(56, UiKit.Navy, true));
             UiKit.StatChip(
                 new Rect(card.x + 260f, card.y + 240f, 440f, 170f),
-                "YOUR MOVES",
+                Loc.T("YOUR MOVES", "HAMLELERİN"),
                 moveCount.ToString(CultureInfo.InvariantCulture),
                 White,
                 UiKit.Muted);
@@ -1804,31 +1812,31 @@ namespace BottleBattle
         {
             UiKit.DrawOverlay(DesignWidth, DesignHeight);
             Rect card = new(60f, 560f, 960f, 760f);
-            UiKit.BannerCard(card, "OUT OF MOVES", UiKit.Coral, UiKit.CoralDark);
+            UiKit.BannerCard(card, Loc.T("OUT OF MOVES", "HAMLE KALMADI"), UiKit.Coral, UiKit.CoralDark);
             GUI.Label(
                 new Rect(card.x, card.y + 110f, card.width, 80f),
-                dailyPuzzleMode ? "DAILY PUZZLE" : $"LEVEL {currentLevel}",
+                dailyPuzzleMode ? Loc.T("DAILY PUZZLE", "GÜNLÜK BULMACA") : Loc.T($"LEVEL {currentLevel}", $"SEVİYE {currentLevel}"),
                 UiKit.Text(60, UiKit.Navy, true));
             GUI.Label(
                 new Rect(card.x + 60f, card.y + 190f, card.width - 120f, 50f),
-                "THE BOTTLES ARE STILL OUT OF ORDER",
+                Loc.T("THE BOTTLES ARE STILL OUT OF ORDER", "ŞİŞELER HÂLÂ YANLIŞ SIRADA"),
                 UiKit.Text(30, UiKit.Muted));
 
             float chipWidth = (card.width - 120f - 48f) / 3f;
             float chipY = card.y + 280f;
-            UiKit.StatChip(new Rect(card.x + 60f, chipY, chipWidth, 170f), "USED", moveCount.ToString(CultureInfo.InvariantCulture), White, UiKit.Muted);
-            UiKit.StatChip(new Rect(card.x + 84f + chipWidth, chipY, chipWidth, 170f), "LIMIT", moveLimit.ToString(CultureInfo.InvariantCulture), White, UiKit.Muted);
-            UiKit.StatChip(new Rect(card.x + 108f + chipWidth * 2f, chipY, chipWidth, 170f), "BEST POSSIBLE", minimumMoves.ToString(CultureInfo.InvariantCulture), White, UiKit.Muted);
+            UiKit.StatChip(new Rect(card.x + 60f, chipY, chipWidth, 170f), Loc.T("USED", "KULLANILAN"), moveCount.ToString(CultureInfo.InvariantCulture), White, UiKit.Muted);
+            UiKit.StatChip(new Rect(card.x + 84f + chipWidth, chipY, chipWidth, 170f), Loc.T("LIMIT", "SINIR"), moveLimit.ToString(CultureInfo.InvariantCulture), White, UiKit.Muted);
+            UiKit.StatChip(new Rect(card.x + 108f + chipWidth * 2f, chipY, chipWidth, 170f), Loc.T("BEST POSSIBLE", "EN İYİ"), minimumMoves.ToString(CultureInfo.InvariantCulture), White, UiKit.Muted);
 
             Rect button = new(card.x + 60f, card.y + 520f, card.width - 120f, 156f);
             if (dailyPuzzleMode)
             {
-                if (UiKit.Button(button, "MENU", UiKit.Gold, UiKit.GoldDark, UiKit.Text(60, UiKit.Navy, true), 54f, 14f))
+                if (UiKit.Button(button, Loc.T("MENU", "MENÜ"), UiKit.Gold, UiKit.GoldDark, UiKit.Text(60, UiKit.Navy, true), 54f, 14f))
                 {
                     ReturnToMenu();
                 }
             }
-            else if (UiKit.Button(button, "TRY AGAIN", UiKit.Coral, UiKit.CoralDark, UiKit.Text(60, White, true), 54f, 14f))
+            else if (UiKit.Button(button, Loc.T("TRY AGAIN", "TEKRAR DENE"), UiKit.Coral, UiKit.CoralDark, UiKit.Text(60, White, true), 54f, 14f))
             {
                 LoadLevel(currentLevel);
             }
@@ -1840,7 +1848,7 @@ namespace BottleBattle
             Rect card = new(60f, 330f, 960f, 1330f);
             UiKit.BannerCard(
                 card,
-                dailyPuzzleMode ? "DAILY COMPLETE!" : "LEVEL COMPLETE!",
+                dailyPuzzleMode ? Loc.T("DAILY COMPLETE!", "GÜNLÜK TAMAM!") : Loc.T("LEVEL COMPLETE!", "SEVİYE TAMAM!"),
                 UiKit.Lime,
                 UiKit.LimeDark);
 
@@ -1850,32 +1858,32 @@ namespace BottleBattle
 
             GUI.Label(
                 new Rect(card.x, card.y + 390f, card.width, 80f),
-                $"SOLVED IN {UiKit.Moves(moveCount)}",
+                Loc.T($"SOLVED IN {UiKit.Moves(moveCount)}", $"{moveCount} HAMLEDE ÇÖZDÜN"),
                 UiKit.Text(64, UiKit.Navy, true));
             int extraMoves = moveCount - minimumMoves;
             GUI.Label(
                 new Rect(card.x, card.y + 470f, card.width, 50f),
                 extraMoves <= 0
-                    ? "PERFECT! THE BEST POSSIBLE SOLUTION"
-                    : $"{UiKit.Moves(extraMoves)} MORE THAN THE BEST POSSIBLE",
+                    ? Loc.T("PERFECT! THE BEST POSSIBLE SOLUTION", "MÜKEMMEL! EN İYİ ÇÖZÜM")
+                    : Loc.T($"{UiKit.Moves(extraMoves)} MORE THAN THE BEST POSSIBLE", $"EN İYİ ÇÖZÜMDEN {UiKit.Moves(extraMoves)} FAZLA"),
                 UiKit.Text(30, UiKit.Muted));
 
             Rect orderCard = new(card.x + 60f, card.y + 550f, card.width - 120f, 330f);
             UiKit.Panel(orderCard, White, 56f);
             GUI.Label(
                 new Rect(orderCard.x, orderCard.y + 22f, orderCard.width, 44f),
-                "THE HIDDEN ORDER",
+                Loc.T("THE HIDDEN ORDER", "GİZLİ SIRA"),
                 UiKit.Text(28, UiKit.Brown));
             DrawMiniShelf(new Rect(orderCard.x + 40f, orderCard.y + 76f, orderCard.width - 80f, 220f), targetOrder);
 
             float chipWidth = (card.width - 120f - 48f) / 3f;
             float chipY = card.y + 920f;
-            UiKit.StatChip(new Rect(card.x + 60f, chipY, chipWidth, 170f), "MOVES", moveCount.ToString(CultureInfo.InvariantCulture), White, UiKit.Muted);
-            UiKit.StatChip(new Rect(card.x + 84f + chipWidth, chipY, chipWidth, 170f), "YOUR BEST", bestMoveCount.ToString(CultureInfo.InvariantCulture), White, UiKit.Muted);
+            UiKit.StatChip(new Rect(card.x + 60f, chipY, chipWidth, 170f), Loc.T("MOVES", "HAMLE"), moveCount.ToString(CultureInfo.InvariantCulture), White, UiKit.Muted);
+            UiKit.StatChip(new Rect(card.x + 84f + chipWidth, chipY, chipWidth, 170f), Loc.T("YOUR BEST", "REKORUN"), bestMoveCount.ToString(CultureInfo.InvariantCulture), White, UiKit.Muted);
 
             Rect reward = new(card.x + 108f + chipWidth * 2f, chipY, chipWidth, 170f);
             UiKit.Panel(reward, UiKit.GoldSoft, 44f);
-            GUI.Label(new Rect(reward.x, reward.y + 18f, reward.width, 40f), "REWARD", UiKit.Text(28, UiKit.Brown));
+            GUI.Label(new Rect(reward.x, reward.y + 18f, reward.width, 40f), Loc.T("REWARD", "ÖDÜL"), UiKit.Text(28, UiKit.Brown));
             string rewardText = $"+{earnedCoins}";
             GUIStyle rewardStyle = UiKit.Text(64, UiKit.Navy, true, TextAnchor.MiddleLeft);
             float rewardWidth = rewardStyle.CalcSize(new GUIContent(rewardText)).x;
@@ -1887,7 +1895,7 @@ namespace BottleBattle
             GUIStyle primaryText = UiKit.Text(60, UiKit.Navy, true);
             if (dailyPuzzleMode)
             {
-                if (UiKit.Button(new Rect(card.x + 60f, buttonY, card.width - 120f, 156f), "MENU", UiKit.Gold, UiKit.GoldDark, primaryText, 54f, 14f))
+                if (UiKit.Button(new Rect(card.x + 60f, buttonY, card.width - 120f, 156f), Loc.T("MENU", "MENÜ"), UiKit.Gold, UiKit.GoldDark, primaryText, 54f, 14f))
                 {
                     ReturnToMenu();
                 }
@@ -1902,7 +1910,7 @@ namespace BottleBattle
 
             if (UiKit.Button(
                     new Rect(card.x + 274f, buttonY, card.width - 334f, 156f),
-                    allLevelsCompleted ? "MENU" : "NEXT LEVEL",
+                    allLevelsCompleted ? Loc.T("MENU", "MENÜ") : Loc.T("NEXT LEVEL", "SONRAKİ SEVİYE"),
                     UiKit.Gold,
                     UiKit.GoldDark,
                     primaryText,
