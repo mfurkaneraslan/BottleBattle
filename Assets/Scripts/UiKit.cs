@@ -62,6 +62,16 @@ namespace BottleBattle
 
         public static int ChapterCount => Chapters.Length;
 
+        /// <summary>
+        /// Colour to put in GUI.color. The project renders in linear colour space, where IMGUI
+        /// treats GUI.color as linear and the result looks washed out; convert so the sRGB hex
+        /// values above appear as designed. Text colours in GUIStyles are not affected.
+        /// </summary>
+        public static Color Tint(Color color)
+        {
+            return QualitySettings.activeColorSpace == ColorSpace.Linear ? color.linear : color;
+        }
+
         public static int ChapterOf(int level)
         {
             for (int index = 0; index < Chapters.Length; index++)
@@ -123,7 +133,7 @@ namespace BottleBattle
                 2,
                 160);
             Color previous = GUI.color;
-            GUI.color = previous * fill;
+            GUI.color = previous * Tint(fill);
             GetPanelStyle(pixelRadius).Draw(rect, false, false, false, false);
             GUI.color = previous;
         }
@@ -149,7 +159,7 @@ namespace BottleBattle
                 160);
             int pixelThickness = Mathf.Clamp(Mathf.RoundToInt(thickness), 1, pixelRadius);
             Color previous = GUI.color;
-            GUI.color = previous * color;
+            GUI.color = previous * Tint(color);
             GetOutlineStyle(pixelRadius, pixelThickness).Draw(rect, false, false, false, false);
             GUI.color = previous;
         }
@@ -157,7 +167,7 @@ namespace BottleBattle
         public static void Circle(Rect rect, Color color)
         {
             Color previous = GUI.color;
-            GUI.color = previous * color;
+            GUI.color = previous * Tint(color);
             GUI.DrawTexture(rect, GetCircleTexture(), ScaleMode.StretchToFill, true);
             GUI.color = previous;
         }
@@ -208,7 +218,7 @@ namespace BottleBattle
         public static void DrawOverlay(float width, float height)
         {
             Color previous = GUI.color;
-            GUI.color = Overlay;
+            GUI.color = Tint(Overlay);
             GUI.DrawTexture(new Rect(0f, 0f, width, height), Texture2D.whiteTexture);
             GUI.color = previous;
         }

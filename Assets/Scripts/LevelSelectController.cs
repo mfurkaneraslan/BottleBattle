@@ -19,7 +19,7 @@ namespace BottleBattle
         private const float ViewportHeight = DesignHeight - ViewportTop;
         private const float NodeSize = 150f;
         private const float CurrentNodeSize = 190f;
-        private const float LevelPitch = 170f;
+        private const float LevelPitch = 210f;
         private const float ChapterCardHeight = 230f;
         private const float PathAmplitude = 290f;
 
@@ -156,7 +156,7 @@ namespace BottleBattle
             GUI.matrix = Matrix4x4.TRS(new Vector3(offsetX, offsetY, 0f), Quaternion.identity, new Vector3(scale, scale, 1f));
 
             HandleScrollEvent(Event.current);
-            GUI.color = UiKit.Cream;
+            GUI.color = UiKit.Tint(UiKit.Cream);
             GUI.DrawTexture(new Rect(0f, 0f, DesignWidth, DesignHeight), Texture2D.whiteTexture);
             GUI.color = Color.white;
             DrawMap();
@@ -169,7 +169,7 @@ namespace BottleBattle
         private void DrawHeader()
         {
             // Solid strip so the map scrolls underneath the header.
-            GUI.color = UiKit.Cream;
+            GUI.color = UiKit.Tint(UiKit.Cream);
             GUI.DrawTexture(new Rect(0f, 0f, DesignWidth, ViewportTop), Texture2D.whiteTexture);
             GUI.color = Color.white;
 
@@ -240,6 +240,15 @@ namespace BottleBattle
                 }
             }
 
+            // The "PLAY!" tag goes on top of every node so the next level never hides it.
+            if (GetStars(unlocked) == 0)
+            {
+                Vector2 center = nodeCenters[unlocked];
+                Rect tag = new(center.x - 92f, center.y - CurrentNodeSize * 0.5f - 104f, 184f, 72f);
+                UiKit.RaisedPanel(tag, UiKit.Coral, UiKit.CoralDark, 36f, 8f);
+                GUI.Label(tag, "PLAY!", UiKit.Text(40, Color.white, true));
+            }
+
             GUI.EndScrollView();
         }
 
@@ -296,13 +305,6 @@ namespace BottleBattle
                         true);
                 }
                 GUI.color = Color.white;
-            }
-
-            if (current)
-            {
-                Rect tag = new(center.x - 92f, node.y - 104f, 184f, 72f);
-                UiKit.RaisedPanel(tag, UiKit.Coral, UiKit.CoralDark, 36f, 8f);
-                GUI.Label(tag, "PLAY!", UiKit.Text(40, Color.white, true));
             }
 
             if (open &&

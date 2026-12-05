@@ -18,8 +18,8 @@ namespace BottleBattle
         private const string DailyRewardKeyPrefix = "BottleBattle.DailyReward.";
         private const float UpperTop = 560f;
         private const float UpperBase = 1000f;
-        private const float LowerTop = 1130f;
-        private const float LowerBase = 1520f;
+        private const float LowerTop = 1150f;
+        private const float LowerBase = 1536f;
         private const float SwapDuration = 0.24f;
         private const float RevealStep = 0.09f;
 
@@ -544,7 +544,7 @@ namespace BottleBattle
 
         private void DrawBackground()
         {
-            GUI.color = UiKit.Cream;
+            GUI.color = UiKit.Tint(UiKit.Cream);
             GUI.DrawTexture(new Rect(0f, 0f, DesignWidth, DesignHeight), Texture2D.whiteTexture);
             GUI.color = White;
         }
@@ -669,7 +669,7 @@ namespace BottleBattle
             Color dividerColor = completed ? UiKit.LimeText : failed ? UiKit.CoralDark : UiKit.Brown;
             GUIStyle dividerStyle = UiKit.Text(40, dividerColor, true);
             float textWidth = dividerStyle.CalcSize(new GUIContent(dividerText)).x + 56f;
-            const float dividerY = 1080f;
+            const float dividerY = 1104f;
             float lineWidth = (DesignWidth - textWidth) * 0.5f - 64f;
             UiKit.Panel(new Rect(64f, dividerY - 3f, lineWidth, 6f), UiKit.CreamLine, 3f);
             UiKit.Panel(new Rect((DesignWidth + textWidth) * 0.5f, dividerY - 3f, lineWidth, 6f), UiKit.CreamLine, 3f);
