@@ -897,6 +897,13 @@ namespace BottleBattle
             settingValueText = CreateTextStyle(32, Navy, FontStyle.Bold, TextAnchor.MiddleCenter);
             languageText = CreateTextStyle(39, Navy, FontStyle.Bold, TextAnchor.MiddleLeft);
             settingsHintText = CreateTextStyle(22, Navy, FontStyle.Bold, TextAnchor.MiddleCenter);
+
+            // Playful display face for the logo, buttons and page titles.
+            titleCoral.font = UiKit.Display;
+            titleNavy.font = UiKit.Display;
+            buttonText.font = UiKit.Display;
+            secondaryButtonText.font = UiKit.Display;
+            settingsTitleText.font = UiKit.Display;
         }
 
         private GUIStyle CreateTextStyle(
@@ -907,9 +914,9 @@ namespace BottleBattle
         {
             return new GUIStyle
             {
-                font = uiFont,
+                font = fontStyle == FontStyle.Bold ? UiKit.Body : uiFont,
                 fontSize = size,
-                fontStyle = fontStyle,
+                fontStyle = FontStyle.Normal,
                 alignment = alignment,
                 normal = { textColor = color },
                 hover = { textColor = color },

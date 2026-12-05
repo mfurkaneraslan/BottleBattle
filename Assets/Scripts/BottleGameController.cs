@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using UnityEngine;
 
 namespace BottleBattle
@@ -15,6 +16,12 @@ namespace BottleBattle
         private const int FinalLevel = 100;
         private const string SavedLevelKey = "BottleOrder.CurrentLevel";
         private const string DailyRewardKeyPrefix = "BottleBattle.DailyReward.";
+        private const float UpperTop = 560f;
+        private const float UpperBase = 1000f;
+        private const float LowerTop = 1130f;
+        private const float LowerBase = 1520f;
+        private const float SwapDuration = 0.24f;
+        private const float RevealStep = 0.09f;
 
         private static readonly Color Cream = Html("#FFF8E8");
         private static readonly Color CreamDark = Html("#F5E5C2");
@@ -116,6 +123,15 @@ namespace BottleBattle
         private float tutorialResultUntil;
         private float hintMessageUntil;
         private float completionPopupReadyAt;
+        private float completedAt;
+        private float swapStartedAt = -10f;
+        private int slideIndexA = -1;
+        private int slideIndexB = -1;
+        private Vector2 slideFromA;
+        private Vector2 slideFromB;
+        private Rect lastDragRect;
+        private int lastCorrectDelta;
+        private float correctDeltaUntil;
 
         public void Begin()
         {
@@ -194,6 +210,7 @@ namespace BottleBattle
             earnedCoins = 0;
             bestMoveCount = PlayerPrefs.GetInt(GetBestMovesKey(currentLevel), 0);
             draggedIndex = -1;
+            ResetTransientVisuals();
             hintPopupOpen = false;
             hintMessage = string.Empty;
             hintMessageUntil = 0f;
@@ -250,13 +267,13 @@ namespace BottleBattle
         private void LoadDailyPuzzle()
         {
             DateTime today = DateTime.Now.Date;
-            string newDateKey = today.ToString("yyyyMMdd");
+            string newDateKey = today.ToString("yyyyMMdd", CultureInfo.InvariantCulture);
             bool enteringDifferentDaily = !dailyPuzzleMode || dailyPuzzleDateKey != newDateKey;
             dailyPuzzleMode = true;
             onlinePuzzleMode = false;
             onlineSession = null;
             dailyPuzzleDateKey = newDateKey;
-            dailyPuzzleDateLabel = today.ToString("MMM dd").ToUpperInvariant();
+            dailyPuzzleDateLabel = today.ToString("MMM dd", CultureInfo.InvariantCulture).ToUpperInvariant();
             dailyRewardAlreadyClaimed = PlayerPrefs.GetInt(DailyRewardKeyPrefix + dailyPuzzleDateKey, 0) == 1;
 
             completed = false;
@@ -269,6 +286,7 @@ namespace BottleBattle
             earnedCoins = 0;
             bestMoveCount = PlayerPrefs.GetInt(GetDailyBestMovesKey(dailyPuzzleDateKey), 0);
             draggedIndex = -1;
+            ResetTransientVisuals();
             hintPopupOpen = false;
             hintMessage = string.Empty;
             hintMessageUntil = 0f;
@@ -339,6 +357,7 @@ namespace BottleBattle
             earnedCoins = 0;
             bestMoveCount = 0;
             draggedIndex = -1;
+            ResetTransientVisuals();
             hintPopupOpen = false;
             hintMessage = string.Empty;
             hintMessageUntil = 0f;
@@ -379,6 +398,16 @@ namespace BottleBattle
             while ((OrdersMatch() || GetCorrectCount() > maxStartingCorrect) && shuffleAttempts < 128);
 
             minimumMoves = CalculateMinimumMoves(currentOrder, targetOrder);
+        }
+
+        private void ResetTransientVisuals()
+        {
+            completedAt = 0f;
+            swapStartedAt = -10f;
+            slideIndexA = -1;
+            slideIndexB = -1;
+            lastCorrectDelta = 0;
+            correctDeltaUntil = 0f;
         }
 
         private static int GetBottleCount(int level)
@@ -515,111 +544,148 @@ namespace BottleBattle
 
         private void DrawBackground()
         {
-            GUI.color = Cream;
+            GUI.color = UiKit.Cream;
             GUI.DrawTexture(new Rect(0f, 0f, DesignWidth, DesignHeight), Texture2D.whiteTexture);
-
-            GUI.color = new Color(CreamDark.r, CreamDark.g, CreamDark.b, 0.55f);
-            DrawCircle(new Rect(-90f, 410f, 220f, 220f));
-            DrawCircle(new Rect(955f, 740f, 190f, 190f));
-            DrawCircle(new Rect(-80f, 1370f, 210f, 210f));
-            DrawCircle(new Rect(950f, 1560f, 200f, 200f));
             GUI.color = White;
         }
 
         private void DrawHeader()
         {
-            if (DrawRoundedButton(
-                    new Rect(48f, 55f, 124f, 104f),
+            if (UiKit.Button(
+                    new Rect(44f, 48f, 124f, 124f),
                     "<",
-                    Cream,
-                    CreamDark,
-                    headerStyle))
+                    White,
+                    UiKit.CreamLine,
+                    UiKit.Text(64, UiKit.Navy, true),
+                    40f,
+                    9f))
             {
                 if (tutorialActive && tutorialStage < 3)
                 {
                     tutorialMessage = "COMPLETE THE HIGHLIGHTED TUTORIAL MOVE FIRST.";
                 }
+                else if (onlinePuzzleMode && onlineSession != null)
+                {
+                    onlineSession.ForfeitAndExit();
+                    enabled = false;
+                }
                 else
                 {
-                    if (onlinePuzzleMode && onlineSession != null)
-                    {
-                        onlineSession.ForfeitAndExit();
-                        enabled = false;
-                    }
-                    else
-                    {
-                        ReturnToMenu();
-                    }
+                    ReturnToMenu();
                 }
             }
 
+            string title = onlinePuzzleMode ? "ONLINE MATCH" : dailyPuzzleMode ? "DAILY PUZZLE" : $"LEVEL {currentLevel}";
+            int chapter = UiKit.ChapterOf(currentLevel);
+            string subtitle = onlinePuzzleMode
+                ? "FIRST TO FINISH WINS"
+                : dailyPuzzleMode
+                    ? dailyPuzzleDateLabel
+                    : $"CHAPTER {chapter + 1} · {UiKit.ChapterName(chapter)}";
             GUI.Label(
-                new Rect(210f, 62f, 660f, 72f),
-                onlinePuzzleMode ? "ONLINE MATCH" : dailyPuzzleMode ? "DAILY PUZZLE" : $"LEVEL {currentLevel}",
-                titleStyle);
-            GUI.Label(
-                new Rect(210f, 128f, 660f, 48f),
-                onlinePuzzleMode ? "FIRST TO FINISH WINS" : dailyPuzzleMode ? dailyPuzzleDateLabel : $"{currentLevel} / {FinalLevel}",
-                subtitleStyle);
+                new Rect(190f, 44f, 570f, 84f),
+                title,
+                UiKit.Text(dailyPuzzleMode || onlinePuzzleMode ? 60 : 72, UiKit.Navy, true));
+            GUI.Label(new Rect(190f, 126f, 570f, 44f), subtitle, UiKit.Text(28, UiKit.Muted));
 
-            if (!dailyPuzzleMode && !onlinePuzzleMode && !hintPopupOpen && !completed && !failed)
+            if (!onlinePuzzleMode)
             {
-                Rect hintButton = new(908f, 55f, 124f, 104f);
-                if (DrawRoundedButton(
-                        hintButton,
-                        string.Empty,
-                        Cream,
-                        CreamDark,
-                        headerStyle))
-                {
-                    hintPopupOpen = true;
-                    draggedIndex = -1;
-                    return;
-                }
+                Rect pill = new(780f, 68f, 256f, 84f);
+                UiKit.Panel(pill, UiKit.Navy, 42f);
+                DrawCoinIcon(new Rect(pill.x + 12f, pill.y + 12f, 60f, 60f));
+                GUI.Label(
+                    new Rect(pill.x + 78f, pill.y, pill.width - 92f, pill.height),
+                    CoinWallet.Balance.ToString("N0", CultureInfo.InvariantCulture),
+                    UiKit.Text(34, White));
+            }
+        }
 
-                DrawBulbIcon(hintButton);
-                DrawRoundedPanel(new Rect(820f, 162f, 212f, 54f), Navy, Darken(Navy, 0.12f), 22);
-                DrawCoinIcon(new Rect(832f, 168f, 42f, 42f));
-                GUI.Label(new Rect(878f, 166f, 140f, 44f), CoinWallet.Balance.ToString("N0"), hintCoinStyle);
+        private void DrawStatusCard()
+        {
+            Rect card = new(44f, 214f, 992f, 300f);
+            UiKit.RaisedPanel(card, White, UiKit.CreamLine, 60f, 12f);
+
+            int correct = GetCorrectCount();
+            int total = Mathf.Max(1, targetOrder.Count);
+            GUIStyle countStyle = UiKit.Text(104, UiKit.Navy, true, TextAnchor.MiddleLeft);
+            GUIStyle totalStyle = UiKit.Text(60, UiKit.Muted, true, TextAnchor.MiddleLeft);
+            string countText = correct.ToString(CultureInfo.InvariantCulture);
+            string totalText = $" / {targetOrder.Count}";
+            float x = card.x + 48f;
+            float countWidth = countStyle.CalcSize(new GUIContent(countText)).x;
+            GUI.Label(new Rect(x, card.y + 22f, countWidth + 8f, 116f), countText, countStyle);
+            x += countWidth + 2f;
+            float totalWidth = totalStyle.CalcSize(new GUIContent(totalText)).x;
+            GUI.Label(new Rect(x, card.y + 44f, totalWidth + 8f, 90f), totalText, totalStyle);
+            x += totalWidth + 26f;
+            GUI.Label(
+                new Rect(x, card.y + 48f, 440f, 84f),
+                "IN THE RIGHT PLACE",
+                UiKit.Text(32, UiKit.Navy, false, TextAnchor.MiddleLeft));
+
+            if (Time.unscaledTime < correctDeltaUntil)
+            {
+                string deltaText = lastCorrectDelta > 0
+                    ? $"+{lastCorrectDelta}"
+                    : lastCorrectDelta < 0
+                        ? lastCorrectDelta.ToString(CultureInfo.InvariantCulture)
+                        : "±0";
+                Color fill = lastCorrectDelta > 0 ? UiKit.LimeSoft : lastCorrectDelta < 0 ? UiKit.CoralSoft : UiKit.Track;
+                Color text = lastCorrectDelta > 0 ? UiKit.LimeText : lastCorrectDelta < 0 ? UiKit.CoralDark : UiKit.Muted;
+                Rect badge = new(card.xMax - 196f, card.y + 46f, 148f, 84f);
+                UiKit.Panel(badge, fill, 42f);
+                GUI.Label(badge, deltaText, UiKit.Text(50, text, true));
             }
 
+            const float gap = 16f;
+            float lightsLeft = card.x + 48f;
+            float lightWidth = (card.width - 96f - gap * (total - 1)) / total;
+            for (int index = 0; index < total; index++)
+            {
+                UiKit.Panel(
+                    new Rect(lightsLeft + index * (lightWidth + gap), card.y + 158f, lightWidth, 30f),
+                    index < correct ? UiKit.Lime : UiKit.Track,
+                    15f);
+            }
+
+            string movesText = onlinePuzzleMode ? $"MOVES  {moveCount}" : $"MOVES  {moveCount} / {moveLimit}";
+            string goalText = onlinePuzzleMode ? "NO MOVE LIMIT" : $"3★ IN {GetThreeStarLimit(minimumMoves)} OR FEWER";
+            GUI.Label(
+                new Rect(card.x + 48f, card.y + 212f, 440f, 56f),
+                movesText,
+                UiKit.Text(30, UiKit.Muted, false, TextAnchor.MiddleLeft));
+            GUI.Label(
+                new Rect(card.xMax - 488f, card.y + 212f, 440f, 56f),
+                goalText,
+                UiKit.Text(30, UiKit.Muted, false, TextAnchor.MiddleRight));
         }
 
         private void DrawPuzzle()
         {
-            GUI.Label(
-                new Rect(100f, 225f, 880f, 60f),
-                "DRAG ONTO ANOTHER BOTTLE",
-                subtitleStyle);
-            GUI.Label(
-                new Rect(100f, 285f, 880f, 64f),
-                $"{GetCorrectCount()} CORRECT",
-                correctCountStyle);
-            GUI.Label(
-                new Rect(100f, 342f, 880f, 48f),
-                onlinePuzzleMode
-                    ? $"MOVES: {moveCount}     NO MOVE LIMIT"
-                    : $"MOVES: {moveCount} / {moveLimit}     MINIMUM: {minimumMoves}",
-                subtitleStyle);
-            DrawShelfArea(
-                top: 355f,
-                shelfTop: 730f,
-                order: currentOrder,
-                revealColors: true,
-                interactive: true);
+            DrawStatusCard();
+            DrawShelfArea(UpperTop, UpperBase, currentOrder, revealColors: true, interactive: true);
 
-            GUI.Label(
-                new Rect(100f, 900f, 880f, 60f),
-                completed ? "PERFECT ORDER!" : failed ? "OUT OF MOVES!" : "MATCH THIS ORDER",
-                completed ? completionStyle : failed ? correctCountStyle : subtitleStyle);
+            string dividerText = completed ? "PERFECT ORDER!" : failed ? "OUT OF MOVES" : "MATCH THIS ORDER";
+            Color dividerColor = completed ? UiKit.LimeText : failed ? UiKit.CoralDark : UiKit.Brown;
+            GUIStyle dividerStyle = UiKit.Text(40, dividerColor, true);
+            float textWidth = dividerStyle.CalcSize(new GUIContent(dividerText)).x + 56f;
+            const float dividerY = 1080f;
+            float lineWidth = (DesignWidth - textWidth) * 0.5f - 64f;
+            UiKit.Panel(new Rect(64f, dividerY - 3f, lineWidth, 6f), UiKit.CreamLine, 3f);
+            UiKit.Panel(new Rect((DesignWidth + textWidth) * 0.5f, dividerY - 3f, lineWidth, 6f), UiKit.CreamLine, 3f);
+            GUI.Label(new Rect(0f, dividerY - 32f, DesignWidth, 64f), dividerText, dividerStyle);
 
+            int revealCount = completed
+                ? Mathf.FloorToInt((Time.unscaledTime - completedAt) / RevealStep) + 1
+                : 0;
             DrawShelfArea(
-                top: 1010f,
-                shelfTop: 1385f,
-                order: targetOrder,
-                revealColors: completed,
+                LowerTop,
+                LowerBase,
+                targetOrder,
+                revealColors: false,
                 interactive: false,
-                applyHints: true);
+                applyHints: true,
+                revealCount: revealCount);
         }
 
         private void DrawShelfArea(
@@ -628,28 +694,41 @@ namespace BottleBattle
             List<int> order,
             bool revealColors,
             bool interactive,
-            bool applyHints = false)
+            bool applyHints = false,
+            int revealCount = 0)
         {
-            const float left = 105f;
-            const float right = 975f;
+            const float left = 56f;
+            const float right = 1024f;
+            const float sink = 14f;
+            if (order.Count == 0)
+            {
+                return;
+            }
+
             float density = Mathf.InverseLerp(2f, 10f, order.Count);
-            float gap = Mathf.Lerp(48f, 10f, density);
+            float gap = Mathf.Lerp(40f, 8f, density);
             float bottleWidth = Mathf.Min(
-                142f,
+                170f,
                 (right - left - gap * (order.Count - 1)) / order.Count);
             float usedWidth = bottleWidth * order.Count + gap * (order.Count - 1);
             float startX = left + (right - left - usedWidth) * 0.5f;
-            float bottleHeight = Mathf.Lerp(310f, 230f, density);
+            float bottleHeight = Mathf.Min(Mathf.Lerp(400f, 330f, density), shelfTop + sink - top);
+
+            DrawShelf(shelfTop);
 
             if (interactive)
             {
                 upperBottleRects.Clear();
             }
 
+            float slideT = Mathf.Clamp01((Time.unscaledTime - swapStartedAt) / SwapDuration);
+            bool sliding = interactive && slideT < 1f;
+            float eased = 1f - Mathf.Pow(1f - slideT, 3f);
+
             for (int index = 0; index < order.Count; index++)
             {
                 float x = startX + index * (bottleWidth + gap);
-                var bottleRect = new Rect(x, shelfTop - bottleHeight, bottleWidth, bottleHeight);
+                var bottleRect = new Rect(x, shelfTop + sink - bottleHeight, bottleWidth, bottleHeight);
 
                 if (interactive)
                 {
@@ -658,25 +737,36 @@ namespace BottleBattle
 
                 if (interactive && draggedIndex == index)
                 {
-                    GUI.color = new Color(Navy.r, Navy.g, Navy.b, 0.12f);
-                    DrawRoundedPanel(
-                        new Rect(bottleRect.x, bottleRect.y + 35f, bottleRect.width, bottleRect.height - 35f),
-                        new Color(Navy.r, Navy.g, Navy.b, 0.08f),
-                        new Color(Navy.r, Navy.g, Navy.b, 0.18f),
-                        25);
-                    GUI.color = White;
+                    UiKit.Outline(
+                        new Rect(bottleRect.center.x - 36f, bottleRect.yMax - 92f, 72f, 72f),
+                        UiKit.CardShadow,
+                        22f,
+                        5f);
                     continue;
                 }
 
+                Rect drawRect = bottleRect;
+                if (sliding && index == slideIndexA)
+                {
+                    drawRect.position = Vector2.Lerp(slideFromA, bottleRect.position, eased);
+                }
+                else if (sliding && index == slideIndexB)
+                {
+                    drawRect.position = Vector2.Lerp(slideFromB, bottleRect.position, eased);
+                    drawRect.y -= Mathf.Sin(slideT * Mathf.PI) * 70f;
+                }
+
                 bool showColor = revealColors ||
+                                 index < revealCount ||
                                  (applyHints && (fullRevealHintPurchased || colorHintSlots.Contains(index)));
                 bool showShape = applyHints && !showColor && shapeHintSlots.Contains(index);
-                Color color = showColor
-                    ? BottleColors[order[index] % BottleColors.Length]
-                    : Grey;
-                if (!showShape || !DrawGrayscaleSpriteBottle(bottleRect, order[index]))
+                if (showColor)
                 {
-                    DrawBottle(bottleRect, color, order[index], showColor);
+                    DrawBottle(drawRect, BottleColors[order[index] % BottleColors.Length], order[index], true);
+                }
+                else if (!showShape || !DrawGrayscaleSpriteBottle(drawRect, order[index]))
+                {
+                    DrawCoveredBottle(drawRect);
                 }
 
                 if (applyHints && index == 0 && !completed)
@@ -685,34 +775,74 @@ namespace BottleBattle
                 }
             }
 
-            DrawShelf(shelfTop);
-
             if (interactive && draggedIndex >= 0 && draggedIndex < order.Count)
             {
-                Rect original = upperBottleRects[draggedIndex];
-                var draggedRect = new Rect(
-                    dragPosition.x - original.width * 0.5f,
-                    Mathf.Clamp(dragPosition.y - original.height * 0.55f, top, shelfTop - original.height),
-                    original.width,
-                    original.height);
-                GUI.color = new Color(1f, 1f, 1f, 0.94f);
-                DrawBottle(
-                    draggedRect,
-                    BottleColors[order[draggedIndex] % BottleColors.Length],
-                    order[draggedIndex],
-                    true);
-                GUI.color = White;
+                int hoverIndex = FindBottleAt(dragPosition);
+                if (hoverIndex >= 0 && hoverIndex != draggedIndex)
+                {
+                    Rect hover = upperBottleRects[hoverIndex];
+                    UiKit.Outline(
+                        new Rect(hover.x - 12f, hover.y - 16f, hover.width + 24f, hover.height + 12f),
+                        UiKit.Cyan,
+                        36f,
+                        7f);
+                }
+
+                DrawLiftedBottle(order[draggedIndex], GetDraggedRect(upperBottleRects[draggedIndex], top, shelfTop));
             }
+        }
+
+        private Rect GetDraggedRect(Rect original, float top, float shelfTop)
+        {
+            const float lift = 1.12f;
+            float width = original.width * lift;
+            float height = original.height * lift;
+            float y = Mathf.Clamp(dragPosition.y - height * 0.55f, top - 40f, shelfTop - height - 20f);
+            return new Rect(dragPosition.x - width * 0.5f, y, width, height);
+        }
+
+        private void DrawLiftedBottle(int identity, Rect rect)
+        {
+            lastDragRect = rect;
+            UiKit.Circle(
+                new Rect(rect.center.x - rect.width * 0.4f, UpperBase - 6f, rect.width * 0.8f, 26f),
+                UiKit.SoftShadow);
+            Matrix4x4 previousMatrix = GUI.matrix;
+            GUIUtility.RotateAroundPivot(-6f, rect.center);
+            DrawBottle(rect, BottleColors[identity % BottleColors.Length], identity, true);
+            GUI.matrix = previousMatrix;
         }
 
         private void DrawShelf(float shelfTop)
         {
-            GUI.color = Shadow;
-            DrawRoundedPanel(new Rect(72f, shelfTop + 15f, 936f, 72f), Shadow, Shadow, 24);
-            GUI.color = White;
-            DrawRoundedPanel(new Rect(60f, shelfTop, 960f, 70f), Oak, OakDark, 24);
-            DrawRoundedPanel(new Rect(110f, shelfTop + 57f, 50f, 40f), Oak, OakDark, 12);
-            DrawRoundedPanel(new Rect(920f, shelfTop + 57f, 50f, 40f), Oak, OakDark, 12);
+            UiKit.Panel(new Rect(60f, shelfTop + 34f, 960f, 46f), UiKit.SoftShadow, 23f);
+            UiKit.Panel(new Rect(36f, shelfTop + 10f, 1008f, 50f), UiKit.OakDark, 25f);
+            UiKit.Panel(new Rect(36f, shelfTop, 1008f, 44f), UiKit.Oak, 22f);
+        }
+
+        /// <summary>Hidden target bottle: a covered bottle in the same style as the shelf, with a question mark.</summary>
+        private void DrawCoveredBottle(Rect rect)
+        {
+            float bodyHeight = rect.height * 0.74f;
+            float bodyWidth = Mathf.Min(rect.width * 0.86f, bodyHeight * 0.4f);
+            float neckWidth = bodyWidth * 0.46f;
+            float neckHeight = rect.height * 0.12f;
+            float capWidth = bodyWidth * 0.42f;
+            float capHeight = rect.height * 0.08f;
+            float centerX = rect.center.x;
+
+            Rect body = new(centerX - bodyWidth * 0.5f, rect.yMax - bodyHeight, bodyWidth, bodyHeight);
+            Rect neck = new(centerX - neckWidth * 0.5f, body.y - neckHeight + 8f, neckWidth, neckHeight);
+            Rect cap = new(centerX - capWidth * 0.5f, neck.y - capHeight + 4f, capWidth, capHeight);
+
+            UiKit.Panel(cap, UiKit.CoverCap, capWidth * 0.3f);
+            UiKit.Panel(neck, UiKit.CoverShade, 6f);
+            UiKit.Panel(body, UiKit.CoverShade, bodyWidth * 0.36f);
+            UiKit.Panel(new Rect(body.x, body.y, body.width * 0.8f, body.height), UiKit.CoverLight, bodyWidth * 0.36f);
+            GUI.Label(
+                body,
+                "?",
+                UiKit.Text(Mathf.RoundToInt(Mathf.Clamp(bodyWidth * 0.62f, 28f, 72f)), UiKit.CoverMark, true));
         }
 
         private void DrawBottle(Rect rect, Color color, int identity, bool colored)
@@ -979,7 +1109,18 @@ namespace BottleBattle
                         (currentOrder[droppedOnIndex], currentOrder[draggedIndex]);
                     moveCount++;
                     BackgroundMusicController.PlayDropSound();
-                    UpdateTutorialFeedback(GetCorrectCount() - correctBeforeSwap);
+
+                    // The dropped bottle settles from where it was released; the displaced one hops across.
+                    slideIndexA = droppedOnIndex;
+                    slideFromA = lastDragRect.position;
+                    slideIndexB = draggedIndex;
+                    slideFromB = upperBottleRects[droppedOnIndex].position;
+                    swapStartedAt = Time.unscaledTime;
+
+                    int correctDelta = GetCorrectCount() - correctBeforeSwap;
+                    lastCorrectDelta = correctDelta;
+                    correctDeltaUntil = Time.unscaledTime + 1.6f;
+                    UpdateTutorialFeedback(correctDelta);
                     if (tutorialActive && tutorialStage == 1)
                     {
                         tutorialStage = 2;
@@ -1015,15 +1156,21 @@ namespace BottleBattle
                 return;
             }
 
+            completedAt = Time.unscaledTime;
+            draggedIndex = -1;
             if (onlinePuzzleMode)
             {
                 onlineSession?.SubmitCompletion(moveCount);
                 return;
             }
 
+            // Let the hidden shelf finish revealing before the popup covers it.
+            completionPopupReadyAt = completedAt + RevealStep * targetOrder.Count + 0.45f;
             if (tutorialActive)
             {
-                completionPopupReadyAt = Mathf.Max(Time.unscaledTime + 1.7f, tutorialResultUntil);
+                completionPopupReadyAt = Mathf.Max(
+                    completionPopupReadyAt,
+                    Mathf.Max(Time.unscaledTime + 1.7f, tutorialResultUntil));
             }
 
             earnedStars = CalculateStars(moveCount, minimumMoves);
@@ -1156,13 +1303,16 @@ namespace BottleBattle
             return minimum;
         }
 
-        private static int CalculateStars(int moves, int minimum)
+        private static int GetThreeStarLimit(int minimum)
         {
-            int threeStarLimit = minimum >= 8
+            return minimum >= 8
                 ? Mathf.CeilToInt(minimum * 1.5f)
                 : minimum + 4;
+        }
 
-            if (moves <= threeStarLimit)
+        private static int CalculateStars(int moves, int minimum)
+        {
+            if (moves <= GetThreeStarLimit(minimum))
             {
                 return 3;
             }
@@ -1273,9 +1423,7 @@ namespace BottleBattle
             bool forcedStep = tutorialStage <= 2;
             if (forcedStep)
             {
-                GUI.color = new Color(0.025f, 0.055f, 0.09f, 0.76f);
-                GUI.DrawTexture(new Rect(0f, 0f, DesignWidth, DesignHeight), Texture2D.whiteTexture);
-                GUI.color = White;
+                UiKit.DrawOverlay(DesignWidth, DesignHeight);
             }
 
             if (!completed && tutorialStage == 0 && tutorialSourceIndex < upperBottleRects.Count)
@@ -1287,47 +1435,25 @@ namespace BottleBattle
                 DrawTutorialBottle(tutorialTargetIndex, "DROP HERE");
                 if (draggedIndex >= 0 && draggedIndex < upperBottleRects.Count)
                 {
-                    Rect original = upperBottleRects[draggedIndex];
-                    Rect draggedRect = new(
-                        dragPosition.x - original.width * 0.5f,
-                        Mathf.Clamp(dragPosition.y - original.height * 0.55f, 355f, 730f - original.height),
-                        original.width,
-                        original.height);
-                    DrawBottle(
-                        draggedRect,
-                        BottleColors[currentOrder[draggedIndex] % BottleColors.Length],
-                        currentOrder[draggedIndex],
-                        true);
-                    DrawRoundedPanel(
-                        new Rect(draggedRect.x - 10f, draggedRect.y - 10f, draggedRect.width + 20f, draggedRect.height + 20f),
-                        new Color(Gold.r, Gold.g, Gold.b, 0.07f),
-                        Gold,
-                        28);
+                    Rect draggedRect = GetDraggedRect(upperBottleRects[draggedIndex], UpperTop, UpperBase);
+                    DrawLiftedBottle(currentOrder[draggedIndex], draggedRect);
                 }
             }
             else if (tutorialStage == 2)
             {
-                DrawRoundedPanel(
-                    new Rect(280f, 268f, 520f, 92f),
-                    Cream,
-                    Gold,
-                    24);
-                GUI.Label(new Rect(300f, 280f, 480f, 66f), $"{GetCorrectCount()} CORRECT", correctCountStyle);
-                GUI.Label(new Rect(802f, 286f, 180f, 50f), "<  RESULT", tutorialHintStyle);
-            }
-            else if (!completed && currentLevel >= 2)
-            {
-                DrawRoundedPanel(new Rect(300f, 278f, 480f, 72f), Color.clear, Gold, 24);
+                DrawStatusCard();
+                UiKit.Outline(new Rect(30f, 200f, 1020f, 338f), UiKit.Gold, 70f, 10f);
             }
 
-            Rect panel = new(105f, 1305f, 870f, 250f);
-            GUI.color = Shadow;
-            DrawRoundedPanel(new Rect(panel.x + 8f, panel.y + 11f, panel.width, panel.height), Shadow, Shadow, 34);
-            GUI.color = White;
-            DrawRoundedPanel(panel, Cream, Gold, 34);
-            DrawRoundedPanel(new Rect(panel.x, panel.y, panel.width, 70f), Coral, Coral, 34);
-            GUI.Label(new Rect(135f, 1318f, 810f, 46f), $"TUTORIAL  {currentLevel} / 3", tutorialTitleStyle);
-            GUI.Label(new Rect(145f, 1382f, 790f, 150f), tutorialMessage, tutorialMessageStyle);
+            Rect panel = new(60f, 1600f, 960f, 250f);
+            UiKit.RaisedPanel(panel, UiKit.Cream, UiKit.CardShadow, 60f, 14f);
+            Rect badge = new(panel.center.x - 210f, panel.y - 40f, 420f, 80f);
+            UiKit.Panel(badge, UiKit.Coral, 40f);
+            GUI.Label(badge, $"TUTORIAL  {currentLevel} / 3", UiKit.Text(40, White, true));
+            GUI.Label(
+                new Rect(panel.x + 50f, panel.y + 50f, panel.width - 100f, panel.height - 70f),
+                tutorialMessage,
+                UiKit.Text(34, UiKit.Navy, false, TextAnchor.MiddleCenter, true));
         }
 
         private void DrawTutorialBottle(int index, string hint)
@@ -1338,15 +1464,15 @@ namespace BottleBattle
                 BottleColors[currentOrder[index] % BottleColors.Length],
                 currentOrder[index],
                 true);
-            DrawRoundedPanel(
-                new Rect(bottle.x - 12f, bottle.y - 12f, bottle.width + 24f, bottle.height + 24f),
-                new Color(Gold.r, Gold.g, Gold.b, 0.07f),
-                Gold,
-                28);
+            UiKit.Outline(
+                new Rect(bottle.x - 16f, bottle.y - 16f, bottle.width + 32f, bottle.height + 24f),
+                UiKit.Gold,
+                40f,
+                8f);
             GUI.Label(
-                new Rect(bottle.center.x - 120f, bottle.y - 66f, 240f, 56f),
-                $"{hint}  v",
-                tutorialArrowStyle);
+                new Rect(bottle.center.x - 160f, bottle.y - 84f, 320f, 60f),
+                $"{hint} ↓",
+                UiKit.Text(38, UiKit.Gold));
         }
 
         private void DrawBottomAction()
@@ -1356,12 +1482,41 @@ namespace BottleBattle
                 return;
             }
 
-            GUI.Label(
-                new Rect(130f, 1570f, 820f, 80f),
-                onlinePuzzleMode
-                    ? "Finish the order before your opponent"
-                    : "Arrange the upper bottles in the correct order",
-                subtitleStyle);
+            if (dailyPuzzleMode || onlinePuzzleMode)
+            {
+                GUI.Label(
+                    new Rect(80f, 1650f, 920f, 120f),
+                    onlinePuzzleMode
+                        ? "FINISH THE ORDER BEFORE YOUR OPPONENT"
+                        : "DRAG A BOTTLE ONTO ANOTHER TO SWAP THEM",
+                    UiKit.Text(32, UiKit.Muted, false, TextAnchor.MiddleCenter, true));
+                return;
+            }
+
+            Rect hintButton = new(44f, 1636f, 800f, 156f);
+            if (UiKit.Button(hintButton, string.Empty, UiKit.Gold, UiKit.GoldDark, null, 54f, 14f))
+            {
+                hintPopupOpen = true;
+                draggedIndex = -1;
+            }
+            GUIStyle hintStyle = UiKit.Text(60, UiKit.Navy, true, TextAnchor.MiddleLeft);
+            const string hintLabel = "HINTS";
+            float labelWidth = hintStyle.CalcSize(new GUIContent(hintLabel)).x;
+            float rowX = hintButton.center.x - (72f + 20f + labelWidth) * 0.5f;
+            DrawCoinIcon(new Rect(rowX, hintButton.y + 42f, 72f, 72f));
+            GUI.Label(new Rect(rowX + 92f, hintButton.y, labelWidth + 10f, hintButton.height), hintLabel, hintStyle);
+
+            if (UiKit.Button(
+                    new Rect(880f, 1636f, 156f, 156f),
+                    "↻",
+                    White,
+                    UiKit.CreamLine,
+                    UiKit.Text(80, UiKit.Navy),
+                    54f,
+                    14f))
+            {
+                LoadLevel(currentLevel);
+            }
         }
 
         private void HandleDebugRevealTap(Rect firstTargetBottle)
@@ -1383,20 +1538,6 @@ namespace BottleBattle
             guiEvent.Use();
         }
 
-        private void DrawBulbIcon(Rect buttonRect)
-        {
-            Vector2 center = new(buttonRect.center.x, buttonRect.y + 43f);
-            GUI.color = new Color(Gold.r, Gold.g, Gold.b, 0.28f);
-            DrawCircle(new Rect(center.x - 31f, center.y - 31f, 62f, 62f));
-            GUI.color = Gold;
-            DrawCircle(new Rect(center.x - 24f, center.y - 24f, 48f, 48f));
-            DrawRoundedPanel(new Rect(center.x - 15f, center.y + 16f, 30f, 24f), Gold, Gold, 8);
-            GUI.color = Navy;
-            GUI.DrawTexture(new Rect(center.x - 14f, center.y + 23f, 28f, 5f), Texture2D.whiteTexture);
-            GUI.DrawTexture(new Rect(center.x - 11f, center.y + 33f, 22f, 5f), Texture2D.whiteTexture);
-            GUI.color = White;
-        }
-
         private void DrawCoinIcon(Rect rect)
         {
             GUI.color = White;
@@ -1413,59 +1554,61 @@ namespace BottleBattle
 
         private void DrawHintPopup()
         {
-            GUI.color = new Color(0.03f, 0.06f, 0.13f, 0.70f);
-            GUI.DrawTexture(new Rect(0f, 0f, DesignWidth, DesignHeight), Texture2D.whiteTexture);
-            GUI.color = White;
+            UiKit.DrawOverlay(DesignWidth, DesignHeight);
+            Rect card = new(60f, 330f, 960f, 1250f);
+            UiKit.BannerCard(card, "HINTS", UiKit.Navy, Darken(UiKit.Navy, 0.08f));
 
-            Rect popup = new(90f, 245f, 900f, 1360f);
-            GUI.color = Shadow;
-            DrawRoundedPanel(new Rect(popup.x + 13f, popup.y + 19f, popup.width, popup.height), Shadow, Shadow, 42);
-            GUI.color = White;
-            DrawRoundedPanel(popup, Cream, Gold, 42);
-            DrawRoundedPanel(new Rect(90f, 245f, 900f, 170f), Cyan, DeepBlue, 42);
-            GUI.Label(new Rect(190f, 278f, 700f, 95f), "HINTS", hintPopupTitleStyle);
-
-            if (DrawRoundedButton(new Rect(885f, 275f, 72f, 72f), "X", Coral, Darken(Coral, 0.20f), popupSmallStyle))
+            if (UiKit.Button(
+                    new Rect(card.xMax - 132f, card.y + 28f, 100f, 100f),
+                    "×",
+                    UiKit.Coral,
+                    UiKit.CoralDark,
+                    UiKit.Text(64, White, true),
+                    50f,
+                    8f))
             {
                 hintPopupOpen = false;
                 return;
             }
 
-            DrawRoundedPanel(new Rect(330f, 430f, 420f, 72f), Navy, Darken(Navy, 0.12f), 24);
-            DrawCoinIcon(new Rect(350f, 443f, 46f, 46f));
-            GUI.Label(new Rect(408f, 440f, 310f, 54f), CoinWallet.Balance.ToString("N0"), hintCoinStyle);
+            Rect wallet = new(card.center.x - 170f, card.y + 110f, 340f, 84f);
+            UiKit.Panel(wallet, UiKit.Navy, 42f);
+            DrawCoinIcon(new Rect(wallet.x + 14f, wallet.y + 12f, 60f, 60f));
+            GUI.Label(
+                new Rect(wallet.x + 80f, wallet.y, wallet.width - 96f, wallet.height),
+                CoinWallet.Balance.ToString("N0", CultureInfo.InvariantCulture),
+                UiKit.Text(36, White));
 
             bool weakerHintsUnavailable = fullRevealHintPurchased;
             DrawHintOption(
-                new Rect(145f, 545f, 790f, 245f),
+                new Rect(card.x + 50f, card.y + 240f, card.width - 100f, 250f),
                 "REVEAL 1 BOTTLE",
-                "Reveal the correct place of one bottle that is currently misplaced.",
+                "Shows where one misplaced bottle belongs.",
                 30,
                 singleBottleHintPurchased || weakerHintsUnavailable,
                 TryPurchaseSingleBottleHint);
             DrawHintOption(
-                new Rect(145f, 825f, 790f, 245f),
+                new Rect(card.x + 50f, card.y + 520f, card.width - 100f, 250f),
                 "REVEAL HALF THE SHAPES",
-                "Show the real shapes of half the target bottles while keeping them grey.",
+                "Shows the outline of half the hidden bottles.",
                 60,
                 shapeHintPurchased || weakerHintsUnavailable,
                 TryPurchaseShapeHint);
             DrawHintOption(
-                new Rect(145f, 1105f, 790f, 245f),
+                new Rect(card.x + 50f, card.y + 800f, card.width - 100f, 250f),
                 "REVEAL FULL ORDER",
-                "Reveal every bottle on the target shelf in full color.",
+                "Shows every hidden bottle in full colour.",
                 100,
                 fullRevealHintPurchased,
                 TryPurchaseFullRevealHint);
 
-            if (Time.unscaledTime < hintMessageUntil && !string.IsNullOrEmpty(hintMessage))
-            {
-                GUI.Label(new Rect(155f, 1390f, 770f, 100f), hintMessage, hintOptionDescriptionStyle);
-            }
-            else
-            {
-                GUI.Label(new Rect(155f, 1390f, 770f, 100f), "Choose a hint to help with this level.", hintOptionDescriptionStyle);
-            }
+            string footer = Time.unscaledTime < hintMessageUntil && !string.IsNullOrEmpty(hintMessage)
+                ? hintMessage
+                : "Choose a hint to help with this level.";
+            GUI.Label(
+                new Rect(card.x + 60f, card.y + 1090f, card.width - 120f, 110f),
+                footer,
+                UiKit.Text(30, UiKit.Muted, false, TextAnchor.MiddleCenter, true));
         }
 
         private void DrawHintOption(
@@ -1476,35 +1619,44 @@ namespace BottleBattle
             bool purchased,
             Action purchaseAction)
         {
-            DrawRoundedPanel(rect, White, CreamDark, 30);
-            GUI.Label(new Rect(rect.x + 32f, rect.y + 22f, rect.width - 270f, 56f), title, hintOptionTitleStyle);
-            GUI.Label(new Rect(rect.x + 32f, rect.y + 82f, rect.width - 270f, 135f), description, hintOptionDescriptionStyle);
+            UiKit.RaisedPanel(rect, White, UiKit.CreamLine, 50f, 8f);
+            GUI.Label(
+                new Rect(rect.x + 40f, rect.y + 34f, rect.width - 320f, 64f),
+                title,
+                UiKit.Text(44, UiKit.Navy, true, TextAnchor.MiddleLeft));
+            GUI.Label(
+                new Rect(rect.x + 40f, rect.y + 104f, rect.width - 320f, 110f),
+                description,
+                UiKit.Text(28, UiKit.Muted, false, TextAnchor.UpperLeft, true));
 
+            Rect priceButton = new(rect.xMax - 250f, rect.y + 50f, 210f, 136f);
             bool previousEnabled = GUI.enabled;
             GUI.enabled = !purchased;
-            Rect priceButton = new(rect.xMax - 210f, rect.y + 62f, 170f, 122f);
-            if (DrawRoundedButton(
-                    priceButton,
-                    string.Empty,
-                    purchased ? Grey : Navy,
-                    purchased ? GreyDark : Darken(Navy, 0.14f),
-                    hintPriceStyle))
+            bool clicked = UiKit.Button(
+                priceButton,
+                string.Empty,
+                purchased ? UiKit.Track : UiKit.Navy,
+                purchased ? UiKit.CreamLine : Darken(UiKit.Navy, 0.08f),
+                null,
+                44f,
+                10f);
+            GUI.enabled = previousEnabled;
+            if (clicked && !purchased)
             {
                 purchaseAction();
             }
-            GUI.enabled = previousEnabled;
 
             if (purchased)
             {
-                GUI.Label(priceButton, "USED", hintPriceStyle);
+                GUI.Label(priceButton, "USED", UiKit.Text(40, UiKit.Muted, true));
             }
             else
             {
-                DrawCoinIcon(new Rect(priceButton.x + 17f, priceButton.center.y - 22f, 44f, 44f));
+                DrawCoinIcon(new Rect(priceButton.x + 26f, priceButton.center.y - 30f, 60f, 60f));
                 GUI.Label(
-                    new Rect(priceButton.x + 62f, priceButton.y, priceButton.width - 72f, priceButton.height),
-                    price.ToString(),
-                    hintPriceStyle);
+                    new Rect(priceButton.x + 92f, priceButton.y, priceButton.width - 104f, priceButton.height),
+                    price.ToString(CultureInfo.InvariantCulture),
+                    UiKit.Text(48, White, true));
             }
         }
 
@@ -1589,49 +1741,42 @@ namespace BottleBattle
 
         private void DrawOnlineFinishPending()
         {
-            GUI.color = new Color(0.03f, 0.06f, 0.13f, 0.54f);
-            GUI.DrawTexture(new Rect(0f, 0f, DesignWidth, DesignHeight), Texture2D.whiteTexture);
-            GUI.color = White;
-            DrawRoundedPanel(new Rect(210f, 720f, 660f, 330f), Cream, Cyan, 38);
-            GUI.Label(new Rect(250f, 775f, 580f, 85f), "ORDER COMPLETE!", popupTitleStyle);
-            GUI.Label(new Rect(260f, 875f, 560f, 70f), "CHECKING THE FINISH...", popupSmallStyle);
-            GUI.Label(new Rect(260f, 945f, 560f, 55f), $"{moveCount} MOVES", popupSmallStyle);
+            UiKit.DrawOverlay(DesignWidth, DesignHeight);
+            Rect card = new(120f, 760f, 840f, 380f);
+            UiKit.RaisedPanel(card, UiKit.Cream, UiKit.CardShadow, 70f, 18f);
+            GUI.Label(new Rect(card.x, card.y + 60f, card.width, 90f), "ORDER COMPLETE!", UiKit.Text(64, UiKit.Navy, true));
+            GUI.Label(new Rect(card.x, card.y + 170f, card.width, 50f), "CHECKING WHO FINISHED FIRST...", UiKit.Text(30, UiKit.Muted));
+            GUI.Label(new Rect(card.x, card.y + 240f, card.width, 60f), $"YOU USED {UiKit.Moves(moveCount)}", UiKit.Text(34, UiKit.Navy));
         }
 
         private void DrawOnlineResultPopup()
         {
-            GUI.color = new Color(0.03f, 0.06f, 0.13f, 0.68f);
-            GUI.DrawTexture(new Rect(0f, 0f, DesignWidth, DesignHeight), Texture2D.whiteTexture);
-            GUI.color = White;
-
-            Color accent = onlinePlayerWon ? Lime : Coral;
-            Rect popup = new(145f, 465f, 790f, 820f);
-            GUI.color = Shadow;
-            DrawRoundedPanel(new Rect(popup.x + 13f, popup.y + 18f, popup.width, popup.height), Shadow, Shadow, 42);
-            GUI.color = White;
-            DrawRoundedPanel(popup, Cream, Darken(accent, 0.16f), 42);
-            DrawRoundedPanel(new Rect(185f, 405f, 710f, 170f), accent, Darken(accent, 0.22f), 38);
-            GUI.Label(
-                new Rect(195f, 440f, 690f, 100f),
+            UiKit.DrawOverlay(DesignWidth, DesignHeight);
+            Rect card = new(60f, 600f, 960f, 720f);
+            UiKit.BannerCard(
+                card,
                 onlinePlayerWon ? "YOU WIN!" : "OPPONENT WINS",
-                depthPopupTitleStyle);
-
+                onlinePlayerWon ? UiKit.Lime : UiKit.Coral,
+                onlinePlayerWon ? UiKit.LimeDark : UiKit.CoralDark);
             GUI.Label(
-                new Rect(235f, 650f, 610f, 90f),
+                new Rect(card.x, card.y + 120f, card.width, 80f),
                 onlinePlayerWon ? "YOU FINISHED FIRST" : "BETTER LUCK NEXT MATCH",
-                popupStatStyle);
-            DrawRoundedPanel(new Rect(225f, 790f, 630f, 190f), Navy, Darken(Navy, 0.15f), 30);
-            GUI.Label(new Rect(260f, 825f, 560f, 65f), $"YOUR MOVES: {moveCount}", depthPopupStatStyle);
-            GUI.Label(
-                new Rect(260f, 895f, 560f, 55f),
-                onlinePlayerWon ? "FASTEST ORDER" : "MATCH FINISHED",
-                depthPopupSmallStyle);
+                UiKit.Text(56, UiKit.Navy, true));
+            UiKit.StatChip(
+                new Rect(card.x + 260f, card.y + 240f, 440f, 170f),
+                "YOUR MOVES",
+                moveCount.ToString(CultureInfo.InvariantCulture),
+                White,
+                UiKit.Muted);
 
-            if (DrawGlossyPopupButton(
-                    new Rect(300f, 1070f, 480f, 140f),
+            if (UiKit.Button(
+                    new Rect(card.x + 60f, card.y + 490f, card.width - 120f, 156f),
                     "MENU",
-                    Gold,
-                    Darken(Gold, 0.25f)))
+                    UiKit.Gold,
+                    UiKit.GoldDark,
+                    UiKit.Text(60, UiKit.Navy, true),
+                    54f,
+                    14f))
             {
                 onlineSession?.ExitToMenu();
                 enabled = false;
@@ -1640,136 +1785,112 @@ namespace BottleBattle
 
         private void DrawFailurePopup()
         {
-            GUI.color = new Color(0.03f, 0.06f, 0.13f, 0.68f);
-            GUI.DrawTexture(
-                new Rect(0f, 0f, DesignWidth, DesignHeight),
-                Texture2D.whiteTexture);
-            GUI.color = White;
-
-            Rect popupRect = new(135f, 430f, 810f, 900f);
-            GUI.color = Shadow;
-            DrawRoundedPanel(
-                new Rect(popupRect.x + 14f, popupRect.y + 20f, popupRect.width, popupRect.height),
-                Shadow,
-                Shadow,
-                42);
-            GUI.color = White;
-            DrawRoundedPanel(popupRect, Cream, Darken(Coral, 0.15f), 42);
-
-            Rect bannerRect = new(185f, 370f, 710f, 170f);
-            GUI.color = Shadow;
-            DrawRoundedPanel(
-                new Rect(bannerRect.x + 9f, bannerRect.y + 13f, bannerRect.width, bannerRect.height),
-                Shadow,
-                Shadow,
-                38);
-            GUI.color = White;
-            DrawRoundedPanel(bannerRect, Coral, Darken(Coral, 0.20f), 38);
-            GUI.Label(new Rect(190f, 402f, 700f, 105f), "OUT OF MOVES", depthPopupTitleStyle);
-
+            UiKit.DrawOverlay(DesignWidth, DesignHeight);
+            Rect card = new(60f, 560f, 960f, 760f);
+            UiKit.BannerCard(card, "OUT OF MOVES", UiKit.Coral, UiKit.CoralDark);
             GUI.Label(
-                new Rect(235f, 585f, 610f, 66f),
+                new Rect(card.x, card.y + 110f, card.width, 80f),
                 dailyPuzzleMode ? "DAILY PUZZLE" : $"LEVEL {currentLevel}",
-                popupTitleStyle);
+                UiKit.Text(60, UiKit.Navy, true));
             GUI.Label(
-                new Rect(210f, 680f, 660f, 70f),
+                new Rect(card.x + 60f, card.y + 190f, card.width - 120f, 50f),
                 "THE BOTTLES ARE STILL OUT OF ORDER",
-                popupSmallStyle);
+                UiKit.Text(30, UiKit.Muted));
 
-            DrawRoundedPanel(
-                new Rect(205f, 790f, 670f, 245f),
-                Navy,
-                Darken(Navy, 0.16f),
-                32);
-            GUI.Label(
-                new Rect(240f, 825f, 600f, 70f),
-                $"USED: {moveCount} MOVES",
-                depthPopupStatStyle);
-            GUI.Label(
-                new Rect(240f, 900f, 600f, 58f),
-                $"LIMIT: {moveLimit} MOVES",
-                depthPopupSmallStyle);
-            GUI.Label(
-                new Rect(240f, 958f, 600f, 58f),
-                $"MINIMUM: {minimumMoves} MOVES",
-                depthPopupSmallStyle);
+            float chipWidth = (card.width - 120f - 48f) / 3f;
+            float chipY = card.y + 280f;
+            UiKit.StatChip(new Rect(card.x + 60f, chipY, chipWidth, 170f), "USED", moveCount.ToString(CultureInfo.InvariantCulture), White, UiKit.Muted);
+            UiKit.StatChip(new Rect(card.x + 84f + chipWidth, chipY, chipWidth, 170f), "LIMIT", moveLimit.ToString(CultureInfo.InvariantCulture), White, UiKit.Muted);
+            UiKit.StatChip(new Rect(card.x + 108f + chipWidth * 2f, chipY, chipWidth, 170f), "BEST POSSIBLE", minimumMoves.ToString(CultureInfo.InvariantCulture), White, UiKit.Muted);
 
-            string failureAction = dailyPuzzleMode ? "MENU" : "RETRY";
-            if (DrawGlossyPopupButton(
-                    new Rect(300f, 1110f, 480f, 140f),
-                    failureAction,
-                    dailyPuzzleMode ? Gold : Coral,
-                    dailyPuzzleMode ? Darken(Gold, 0.25f) : Darken(Coral, 0.24f)))
+            Rect button = new(card.x + 60f, card.y + 520f, card.width - 120f, 156f);
+            if (dailyPuzzleMode)
             {
-                if (dailyPuzzleMode)
+                if (UiKit.Button(button, "MENU", UiKit.Gold, UiKit.GoldDark, UiKit.Text(60, UiKit.Navy, true), 54f, 14f))
                 {
                     ReturnToMenu();
                 }
-                else
-                {
-                    LoadLevel(currentLevel);
-                }
+            }
+            else if (UiKit.Button(button, "TRY AGAIN", UiKit.Coral, UiKit.CoralDark, UiKit.Text(60, White, true), 54f, 14f))
+            {
+                LoadLevel(currentLevel);
             }
         }
 
-        private void DrawCompletionPopup()
+        private void DrawDepthCompletionPopup()
         {
-            GUI.color = new Color(0.03f, 0.08f, 0.12f, 0.48f);
-            GUI.DrawTexture(
-                new Rect(0f, 0f, DesignWidth, DesignHeight),
-                Texture2D.whiteTexture);
-            GUI.color = White;
+            UiKit.DrawOverlay(DesignWidth, DesignHeight);
+            Rect card = new(60f, 330f, 960f, 1330f);
+            UiKit.BannerCard(
+                card,
+                dailyPuzzleMode ? "DAILY COMPLETE!" : "LEVEL COMPLETE!",
+                UiKit.Lime,
+                UiKit.LimeDark);
 
-            Rect popupRect = new(130f, 375f, 820f, 1080f);
-            GUI.color = Shadow;
-            DrawRoundedPanel(
-                new Rect(popupRect.x + 10f, popupRect.y + 16f, popupRect.width, popupRect.height),
-                Shadow,
-                Shadow,
-                42);
-            GUI.color = White;
-            DrawRoundedPanel(popupRect, Cream, Gold, 42);
+            DrawDepthStar(new Rect(card.x + 145f, card.y + 140f, 210f, 210f), earnedStars >= 1);
+            DrawDepthStar(new Rect(card.x + 342f, card.y + 90f, 276f, 276f), earnedStars >= 2);
+            DrawDepthStar(new Rect(card.x + 605f, card.y + 140f, 210f, 210f), earnedStars >= 3);
 
-            GUI.Label(new Rect(185f, 445f, 710f, 90f), "LEVEL COMPLETE", popupTitleStyle);
-            GUI.Label(new Rect(235f, 530f, 610f, 52f), $"LEVEL {currentLevel}", popupSmallStyle);
+            GUI.Label(
+                new Rect(card.x, card.y + 390f, card.width, 80f),
+                $"SOLVED IN {UiKit.Moves(moveCount)}",
+                UiKit.Text(64, UiKit.Navy, true));
+            int extraMoves = moveCount - minimumMoves;
+            GUI.Label(
+                new Rect(card.x, card.y + 470f, card.width, 50f),
+                extraMoves <= 0
+                    ? "PERFECT! THE BEST POSSIBLE SOLUTION"
+                    : $"{UiKit.Moves(extraMoves)} MORE THAN THE BEST POSSIBLE",
+                UiKit.Text(30, UiKit.Muted));
 
-            for (int starIndex = 0; starIndex < 3; starIndex++)
+            Rect orderCard = new(card.x + 60f, card.y + 550f, card.width - 120f, 330f);
+            UiKit.Panel(orderCard, White, 56f);
+            GUI.Label(
+                new Rect(orderCard.x, orderCard.y + 22f, orderCard.width, 44f),
+                "THE HIDDEN ORDER",
+                UiKit.Text(28, UiKit.Brown));
+            DrawMiniShelf(new Rect(orderCard.x + 40f, orderCard.y + 76f, orderCard.width - 80f, 220f), targetOrder);
+
+            float chipWidth = (card.width - 120f - 48f) / 3f;
+            float chipY = card.y + 920f;
+            UiKit.StatChip(new Rect(card.x + 60f, chipY, chipWidth, 170f), "MOVES", moveCount.ToString(CultureInfo.InvariantCulture), White, UiKit.Muted);
+            UiKit.StatChip(new Rect(card.x + 84f + chipWidth, chipY, chipWidth, 170f), "BEST", bestMoveCount.ToString(CultureInfo.InvariantCulture), White, UiKit.Muted);
+
+            Rect reward = new(card.x + 108f + chipWidth * 2f, chipY, chipWidth, 170f);
+            UiKit.Panel(reward, UiKit.GoldSoft, 44f);
+            GUI.Label(new Rect(reward.x, reward.y + 18f, reward.width, 40f), "REWARD", UiKit.Text(28, UiKit.Brown));
+            string rewardText = $"+{earnedCoins}";
+            GUIStyle rewardStyle = UiKit.Text(64, UiKit.Navy, true, TextAnchor.MiddleLeft);
+            float rewardWidth = rewardStyle.CalcSize(new GUIContent(rewardText)).x;
+            float rowX = reward.center.x - (56f + 10f + rewardWidth) * 0.5f;
+            DrawCoinIcon(new Rect(rowX, reward.y + 82f, 56f, 56f));
+            GUI.Label(new Rect(rowX + 66f, reward.y + 58f, rewardWidth + 8f, 100f), rewardText, rewardStyle);
+
+            float buttonY = card.y + 1130f;
+            GUIStyle primaryText = UiKit.Text(60, UiKit.Navy, true);
+            if (dailyPuzzleMode)
             {
-                GUI.Label(
-                    new Rect(300f + starIndex * 160f, 610f, 160f, 150f),
-                    "★",
-                    starIndex < earnedStars ? earnedStarStyle : emptyStarStyle);
+                if (UiKit.Button(new Rect(card.x + 60f, buttonY, card.width - 120f, 156f), "MENU", UiKit.Gold, UiKit.GoldDark, primaryText, 54f, 14f))
+                {
+                    ReturnToMenu();
+                }
+                return;
             }
 
-            DrawRoundedPanel(new Rect(220f, 790f, 640f, 250f), CreamDark, Darken(CreamDark, 0.10f), 30);
-            GUI.Label(
-                new Rect(245f, 820f, 590f, 70f),
-                $"SOLVED IN {moveCount} MOVES",
-                popupStatStyle);
-            GUI.Label(
-                new Rect(245f, 890f, 590f, 58f),
-                $"MINIMUM: {minimumMoves} MOVES",
-                popupSmallStyle);
-            GUI.Label(
-                new Rect(245f, 948f, 590f, 58f),
-                $"BEST: {bestMoveCount} MOVES",
-                popupSmallStyle);
-
-            string praise = earnedStars switch
+            if (UiKit.Button(new Rect(card.x + 60f, buttonY, 190f, 156f), "↻", White, UiKit.CreamLine, UiKit.Text(80, UiKit.Navy), 54f, 14f))
             {
-                3 => "BRILLIANT!",
-                2 => "GREAT JOB!",
-                _ => "LEVEL CLEARED!"
-            };
-            GUI.Label(new Rect(235f, 1060f, 610f, 66f), praise, completionStyle);
+                LoadLevel(currentLevel);
+                return;
+            }
 
-            string label = allLevelsCompleted ? "BACK TO MENU" : "NEXT LEVEL";
-            if (DrawRoundedButton(
-                    new Rect(230f, 1180f, 620f, 142f),
-                    label,
-                    Lime,
-                    Darken(Lime, 0.24f),
-                    buttonStyle))
+            if (UiKit.Button(
+                    new Rect(card.x + 274f, buttonY, card.width - 334f, 156f),
+                    allLevelsCompleted ? "MENU" : "NEXT LEVEL",
+                    UiKit.Gold,
+                    UiKit.GoldDark,
+                    primaryText,
+                    54f,
+                    14f))
             {
                 if (allLevelsCompleted)
                 {
@@ -1782,211 +1903,36 @@ namespace BottleBattle
             }
         }
 
-        private void DrawDepthCompletionPopup()
+        /// <summary>Small revealed copy of a shelf, used on the completion card.</summary>
+        private void DrawMiniShelf(Rect area, List<int> order)
         {
-            GUI.color = new Color(0.03f, 0.06f, 0.13f, 0.64f);
-            GUI.DrawTexture(
-                new Rect(0f, 0f, DesignWidth, DesignHeight),
-                Texture2D.whiteTexture);
-            GUI.color = White;
-
-            Rect popupRect = new(120f, 365f, 840f, 1100f);
-            GUI.color = Shadow;
-            DrawRoundedPanel(
-                new Rect(popupRect.x + 16f, popupRect.y + 24f, popupRect.width, popupRect.height),
-                Shadow,
-                Shadow,
-                42);
-            GUI.color = White;
-            DrawRoundedPanel(popupRect, DeepBlue, Darken(Navy, 0.04f), 42);
-            DrawRoundedPanel(
-                new Rect(popupRect.x + 12f, popupRect.y + 14f, popupRect.width - 24f, popupRect.height - 28f),
-                SkyBlue,
-                Lighten(SkyBlue, 0.16f),
-                36);
-
-            GUI.BeginGroup(new Rect(132f, 379f, 816f, 1072f));
-            DrawSunburst(new Vector2(408f, 391f));
-            GUI.EndGroup();
-
-            GUI.color = new Color(1f, 1f, 1f, 0.22f);
-            DrawRoundedPanel(new Rect(156f, 397f, 768f, 22f), GUI.color, Color.clear, 10);
-            GUI.color = White;
-
-            Rect bannerRect = new(190f, 325f, 700f, 170f);
-            GUI.color = Shadow;
-            DrawRoundedPanel(
-                new Rect(bannerRect.x + 9f, bannerRect.y + 13f, bannerRect.width, bannerRect.height),
-                Shadow,
-                Shadow,
-                38);
-            GUI.color = White;
-            DrawRoundedPanel(bannerRect, Lighten(SkyBlue, 0.18f), DeepBlue, 38);
-            string completionTitle = dailyPuzzleMode ? "DAILY COMPLETE" : "COMPLETE";
-            GUI.Label(new Rect(194f, 355f, 700f, 105f), completionTitle, depthPopupTitleShadowStyle);
-            GUI.Label(new Rect(190f, 348f, 700f, 105f), completionTitle, depthPopupTitleStyle);
-
-            GUI.Label(
-                new Rect(235f, 510f, 610f, 58f),
-                dailyPuzzleMode ? dailyPuzzleDateLabel : $"LEVEL {currentLevel}",
-                depthPopupLevelStyle);
-
-            for (int starIndex = 0; starIndex < 3; starIndex++)
+            if (order.Count == 0)
             {
-                Rect starRect = starIndex switch
-                {
-                    0 => new Rect(255f, 640f, 150f, 150f),
-                    1 => new Rect(452.5f, 557.5f, 175f, 175f),
-                    _ => new Rect(675f, 640f, 150f, 150f)
-                };
-                DrawDepthStar(
-                    starRect,
-                    starIndex < earnedStars);
-            }
-
-            DrawRoundedPanel(
-                new Rect(205f, 825f, 670f, 260f),
-                DeepBlue,
-                Darken(DeepBlue, 0.15f),
-                32);
-            GUI.color = new Color(1f, 1f, 1f, 0.16f);
-            DrawRoundedPanel(new Rect(223f, 842f, 634f, 18f), GUI.color, Color.clear, 9);
-            GUI.color = White;
-            GUI.Label(
-                new Rect(240f, 850f, 600f, 66f),
-                $"SOLVED IN {moveCount} MOVES",
-                depthPopupStatStyle);
-            GUI.Label(
-                new Rect(240f, 916f, 600f, 52f),
-                $"MINIMUM: {minimumMoves} MOVES",
-                depthPopupSmallStyle);
-            GUI.Label(
-                new Rect(240f, 968f, 600f, 52f),
-                $"BEST: {bestMoveCount} MOVES",
-                depthPopupSmallStyle);
-            DrawCompletionCoinSummary();
-
-            string praise = dailyPuzzleMode
-                ? earnedCoins > 0 ? "DAILY REWARD COLLECTED!" : "COMPLETED FOR TODAY!"
-                : earnedStars switch
-            {
-                3 => "BRILLIANT!",
-                2 => "GREAT JOB!",
-                _ => "LEVEL CLEARED!"
-            };
-            GUI.Label(
-                new Rect(235f, 1100f, 610f, 66f),
-                praise,
-                depthPopupStatStyle);
-
-            if (!dailyPuzzleMode && DrawGlossyPopupButton(
-                    new Rect(185f, 1215f, 320f, 140f),
-                    "RETRY",
-                    Coral,
-                    Darken(Coral, 0.24f)))
-            {
-                LoadLevel(currentLevel);
                 return;
             }
 
-            string nextLabel = dailyPuzzleMode || allLevelsCompleted ? "MENU" : "NEXT";
-            if (DrawGlossyPopupButton(
-                    dailyPuzzleMode
-                        ? new Rect(300f, 1215f, 480f, 140f)
-                        : new Rect(575f, 1215f, 320f, 140f),
-                    nextLabel,
-                    Gold,
-                    Darken(Gold, 0.25f)))
+            const float gap = 8f;
+            UiKit.Panel(new Rect(area.x - 12f, area.yMax - 36f, area.width + 24f, 36f), UiKit.Oak, 18f);
+            float width = (area.width - gap * (order.Count - 1)) / order.Count;
+            float height = area.height - 30f;
+            for (int index = 0; index < order.Count; index++)
             {
-                if (dailyPuzzleMode || allLevelsCompleted)
-                {
-                    ReturnToMenu();
-                }
-                else
-                {
-                    LoadLevel(currentLevel + 1);
-                }
+                Rect bottle = new(area.x + index * (width + gap), area.yMax - 26f - height, width, height);
+                DrawBottle(bottle, BottleColors[order[index] % BottleColors.Length], order[index], true);
             }
-        }
-
-        private void DrawCompletionCoinSummary()
-        {
-            const float rowY = 1020f;
-            if (dailyPuzzleMode && earnedCoins == 0)
-            {
-                GUI.Label(new Rect(335f, rowY, 120f, 52f), "TOTAL", depthPopupSmallStyle);
-                DrawCoinIcon(new Rect(458f, rowY + 5f, 42f, 42f));
-                GUI.Label(
-                    new Rect(505f, rowY, 235f, 52f),
-                    CoinWallet.Balance.ToString("N0"),
-                    depthPopupSmallStyle);
-                return;
-            }
-
-            if (dailyPuzzleMode)
-            {
-                GUI.Label(new Rect(240f, rowY, 128f, 52f), "REWARD", depthPopupSmallStyle);
-                DrawCoinIcon(new Rect(370f, rowY + 5f, 42f, 42f));
-                GUI.Label(new Rect(414f, rowY, 86f, 52f), $"+{earnedCoins}", depthPopupSmallStyle);
-                GUI.Label(new Rect(500f, rowY, 96f, 52f), "TOTAL", depthPopupSmallStyle);
-                DrawCoinIcon(new Rect(598f, rowY + 5f, 42f, 42f));
-                GUI.Label(
-                    new Rect(642f, rowY, 198f, 52f),
-                    CoinWallet.Balance.ToString("N0"),
-                    depthPopupSmallStyle);
-                return;
-            }
-
-            GUI.Label(new Rect(320f, rowY, 145f, 52f), "REWARD", depthPopupSmallStyle);
-            DrawCoinIcon(new Rect(466f, rowY + 5f, 42f, 42f));
-            GUI.Label(new Rect(510f, rowY, 180f, 52f), $"+{earnedCoins}", depthPopupSmallStyle);
-        }
-
-        private void DrawSunburst(Vector2 center)
-        {
-            Matrix4x4 previousMatrix = GUI.matrix;
-            GUI.color = new Color(1f, 1f, 1f, 0.075f);
-            for (int ray = 0; ray < 18; ray++)
-            {
-                GUI.matrix = previousMatrix;
-                GUIUtility.RotateAroundPivot(ray * 20f, center);
-                GUI.DrawTexture(
-                    new Rect(center.x - 18f, center.y - 185f, 36f, 185f),
-                    Texture2D.whiteTexture);
-            }
-
-            GUI.matrix = previousMatrix;
-            GUI.color = White;
         }
 
         private void DrawDepthStar(Rect rect, bool earned)
         {
             if (completionStarTexture == null)
             {
-                GUI.Label(rect, "★", earned ? earnedStarStyle : emptyStarStyle);
+                GUI.Label(rect, "★", UiKit.Text(Mathf.RoundToInt(rect.height * 0.8f), earned ? UiKit.Gold : UiKit.Track));
                 return;
             }
 
-            GUI.color = earned ? White : new Color(1f, 1f, 1f, 0.20f);
+            GUI.color = earned ? White : new Color(0.55f, 0.55f, 0.55f, 0.28f);
             GUI.DrawTexture(rect, completionStarTexture, ScaleMode.ScaleToFit, true);
             GUI.color = White;
-        }
-
-        private bool DrawGlossyPopupButton(
-            Rect rect,
-            string text,
-            Color fill,
-            Color border)
-        {
-            bool clicked = DrawRoundedButton(rect, text, fill, border, buttonStyle);
-            GUI.color = new Color(1f, 1f, 1f, 0.20f);
-            DrawRoundedPanel(
-                new Rect(rect.x + 22f, rect.y + 16f, rect.width - 44f, 18f),
-                GUI.color,
-                Color.clear,
-                9);
-            GUI.color = White;
-            return clicked;
         }
 
         private void ReturnToMenu()
@@ -1999,20 +1945,6 @@ namespace BottleBattle
 
             levelSelect.Begin();
             enabled = false;
-        }
-
-        private bool DrawRoundedButton(
-            Rect rect,
-            string text,
-            Color fill,
-            Color border,
-            GUIStyle textStyle)
-        {
-            GUIStyle background = GetPanelStyle(fill, border, 34);
-            GUI.color = Shadow;
-            GUI.Box(new Rect(rect.x + 6f, rect.y + 10f, rect.width, rect.height), GUIContent.none, background);
-            GUI.color = White;
-            return GUI.Button(rect, text, MergeBackground(textStyle, background));
         }
 
         private void DrawRoundedPanel(Rect rect, Color fill, Color border, int radius = 28)
@@ -2180,9 +2112,10 @@ namespace BottleBattle
         {
             return new GUIStyle
             {
-                font = uiFont,
+                // Real bold font files instead of Unity's synthetic bold.
+                font = fontStyle == FontStyle.Bold ? UiKit.Body : uiFont,
                 fontSize = size,
-                fontStyle = fontStyle,
+                fontStyle = FontStyle.Normal,
                 alignment = alignment,
                 normal = { textColor = color },
                 hover = { textColor = color },

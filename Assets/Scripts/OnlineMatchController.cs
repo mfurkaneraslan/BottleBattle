@@ -639,9 +639,9 @@ namespace BottleBattle
         {
             return new GUIStyle
             {
-                font = uiFont,
+                font = UiKit.Body,
                 fontSize = size,
-                fontStyle = FontStyle.Bold,
+                fontStyle = FontStyle.Normal,
                 alignment = anchor,
                 normal = { textColor = color },
                 hover = { textColor = color },
