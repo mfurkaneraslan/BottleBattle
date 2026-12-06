@@ -3,21 +3,25 @@ using UnityEngine;
 namespace BottleBattle
 {
     /// <summary>
-    /// Small persistent coin wallet. The testing balance is reset on every app launch
-    /// and can be replaced with the production economy later.
+    /// Small persistent coin wallet. New players start with <see cref="StartingBalance"/>.
     /// </summary>
     public static class CoinWallet
     {
-        private const string CoinBalanceKey = "BottleBattle.Coins";
-        private const int TestingBalance = 99999;
+        // New key so balances saved by the old 99,999 testing wallet are not carried over.
+        private const string CoinBalanceKey = "BottleBattle.Coins.v2";
+        private const string LegacyCoinBalanceKey = "BottleBattle.Coins";
+        private const int StartingBalance = 100;
 
-        public static int Balance => PlayerPrefs.GetInt(CoinBalanceKey, TestingBalance);
+        public static int Balance => PlayerPrefs.GetInt(CoinBalanceKey, StartingBalance);
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
-        private static void GiveTestingBalance()
+        private static void DropLegacyTestingBalance()
         {
-            PlayerPrefs.SetInt(CoinBalanceKey, TestingBalance);
-            PlayerPrefs.Save();
+            if (PlayerPrefs.HasKey(LegacyCoinBalanceKey))
+            {
+                PlayerPrefs.DeleteKey(LegacyCoinBalanceKey);
+                PlayerPrefs.Save();
+            }
         }
 
         public static bool TrySpend(int amount)
