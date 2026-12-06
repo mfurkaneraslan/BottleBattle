@@ -71,6 +71,60 @@ namespace BottleBattleEditor
                 $"({report.summary.totalSize / 1024f / 1024f:0.0} MB)");
         }
 
+        private const string IOSBundleId = "com.mfurkaneraslan.bottlebattle";
+        private const string AppleTeamId = "T4XQPYW3H9";
+        private const string IOSOutputDirectory = "Builds/iOS";
+
+        // Exports the Xcode project used by .github/workflows/ios-testflight.yml.
+        // Optional command-line args: -customBuildPath <dir> -iosBuildNumber <n>
+        [MenuItem("Bottle Battle/Export iOS Xcode Project")]
+        public static void BuildIOS()
+        {
+            string outputDirectory = GetArg("-customBuildPath") ?? IOSOutputDirectory;
+            string buildNumber = GetArg("-iosBuildNumber") ?? "1";
+            Directory.CreateDirectory(outputDirectory);
+
+            PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.iOS, IOSBundleId);
+            PlayerSettings.iOS.buildNumber = buildNumber;
+            PlayerSettings.iOS.appleDeveloperTeamID = AppleTeamId;
+            PlayerSettings.iOS.appleEnableAutomaticSigning = true;
+            PlayerSettings.iOS.targetDevice = iOSTargetDevice.iPhoneAndiPad;
+            PlayerSettings.iOS.targetOSVersionString = "15.0";
+            PlayerSettings.iOS.hideHomeButton = false;
+            PlayerSettings.statusBarHidden = true;
+            PlayerSettings.SetScriptingBackend(NamedBuildTarget.iOS, ScriptingImplementation.IL2CPP);
+
+            var options = new BuildPlayerOptions
+            {
+                scenes = new[] { ScenePath },
+                locationPathName = outputDirectory,
+                target = BuildTarget.iOS,
+                options = BuildOptions.None
+            };
+
+            BuildReport report = BuildPipeline.BuildPlayer(options);
+            if (report.summary.result != BuildResult.Succeeded)
+            {
+                throw new BuildFailedException($"iOS export failed: {report.summary.result}");
+            }
+
+            Debug.Log($"iOS Xcode project exported to {outputDirectory} (build {buildNumber})");
+        }
+
+        private static string GetArg(string name)
+        {
+            string[] args = System.Environment.GetCommandLineArgs();
+            for (int i = 0; i < args.Length - 1; i++)
+            {
+                if (args[i] == name && !string.IsNullOrWhiteSpace(args[i + 1]))
+                {
+                    return args[i + 1];
+                }
+            }
+
+            return null;
+        }
+
         private static void PrepareWebTemplate()
         {
             string indexPath = Path.Combine(WebOutputDirectory, "index.html");
