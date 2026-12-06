@@ -20,12 +20,12 @@ namespace BottleBattle
     /// </summary>
     public sealed class BackgroundMusicController : MonoBehaviour
     {
-        private const string MusicResourcePath = "Audio/Bottle Swap Drift";
+        private const string MusicResourcePath = "Audio/Sakin Raf";
         private const string DropSoundResourcePath = "Audio/Bottle Drop";
         private const string MusicVolumeKey = "BottleBattle.MusicVolume";
         private const string MusicMutedKey = "BottleBattle.MusicMuted";
         private const string SoundEffectsVolumeKey = "BottleBattle.SoundEffectsVolume";
-        private const float DefaultVolume = 0.23f;
+        private const float DefaultVolume = 0.25f;
         private const float DefaultSoundEffectsVolume = 0.7f;
         private const float DropSoundStartTime = 0.36f;
         private const float DropSoundDuration = 0.24f;
