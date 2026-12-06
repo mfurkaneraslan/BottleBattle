@@ -52,6 +52,27 @@ namespace BottleBattleEditor
             PlayerSettings.SetApplicationIdentifier(
                 NamedBuildTarget.Android,
                 "com.bottlebattle.game");
+            ApplyAppIcon();
+        }
+
+        private const string AppIconPath = "Assets/Art/AppIcon/bottle-battle-icon.png";
+
+        private static void ApplyAppIcon()
+        {
+            var icon = AssetDatabase.LoadAssetAtPath<Texture2D>(AppIconPath);
+            if (icon == null)
+            {
+                return;
+            }
+
+            var current = PlayerSettings.GetIcons(NamedBuildTarget.Unknown, IconKind.Any);
+            if (current.Length > 0 && current[0] == icon)
+            {
+                return;
+            }
+
+            PlayerSettings.SetIcons(NamedBuildTarget.Unknown, new[] { icon }, IconKind.Any);
+            AssetDatabase.SaveAssets();
         }
 
         private static void EnsureMainMenuScene()
