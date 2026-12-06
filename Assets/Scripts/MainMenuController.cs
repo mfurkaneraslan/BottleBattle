@@ -16,6 +16,9 @@ namespace BottleBattle
         private const int MinimumBottleCount = 3;
         private const int MaximumBottleCount = 10;
 
+        // Online mode is hidden until the Firebase backend is back up.
+        private static readonly bool OnlinePlayEnabled = false;
+
         [SerializeField, Range(MinimumBottleCount, MaximumBottleCount)]
         private int showcaseBottleCount = 7;
 
@@ -635,23 +638,28 @@ namespace BottleBattle
                 OpenLevelSelect();
             }
 
-            if (DrawRoundedButton(
-                    new Rect(124f, 1264f, 832f, 152f),
-                    Loc.T("PLAY ONLINE", "ÇEVRİMİÇİ OYNA"),
-                    Cyan,
-                    Darken(Cyan, 0.25f),
-                    buttonText))
+            float dailyPuzzleY = 1271f;
+            if (OnlinePlayEnabled)
             {
-                OnlinePlayRequested?.Invoke();
-                OpenOnlineMatch();
+                if (DrawRoundedButton(
+                        new Rect(124f, 1264f, 832f, 152f),
+                        Loc.T("PLAY ONLINE", "ÇEVRİMİÇİ OYNA"),
+                        Cyan,
+                        Darken(Cyan, 0.25f),
+                        buttonText))
+                {
+                    OnlinePlayRequested?.Invoke();
+                    OpenOnlineMatch();
+                }
+
+                GUI.color = Lime;
+                DrawCircle(new Rect(886f, 1304f, 44f, 44f));
+                GUI.color = White;
+                dailyPuzzleY = 1447f;
             }
 
-            GUI.color = Lime;
-            DrawCircle(new Rect(886f, 1304f, 44f, 44f));
-            GUI.color = White;
-
             if (DrawRoundedButton(
-                    new Rect(190f, 1447f, 700f, 120f),
+                    new Rect(190f, dailyPuzzleY, 700f, 120f),
                     Loc.T("▣   DAILY PUZZLE", "GÜNLÜK BULMACA"),
                     Cream,
                     CreamDark,
