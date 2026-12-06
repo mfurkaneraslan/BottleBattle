@@ -571,7 +571,13 @@ namespace BottleBattle
             DrawPanel(new Rect(rect.x + 7f, rect.y + 10f, rect.width, rect.height), Shadow, Shadow);
             GUI.color = White;
             GUIStyle style = new(buttonStyle) { normal = { background = GetRoundedTexture(fill, Darken(fill, 0.18f)) } };
-            return GUI.Button(rect, text, style);
+            bool clicked = GUI.Button(rect, text, style);
+            if (clicked)
+            {
+                BackgroundMusicController.Play(Sfx.Tap);
+            }
+
+            return clicked;
         }
 
         private void DrawPanel(Rect rect, Color fill, Color border)

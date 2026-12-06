@@ -235,6 +235,7 @@ namespace BottleBattle
             GUI.Label(addButton, "+", coinPlusText);
             if (GUI.Button(addButton, GUIContent.none, GUIStyle.none))
             {
+                BackgroundMusicController.Play(Sfx.Tap);
                 ShowStatus(Loc.T("COIN SHOP COMING SOON", "JETON MAĞAZASI YAKINDA"));
             }
         }
@@ -253,6 +254,17 @@ namespace BottleBattle
             }
 
             GUI.Label(new Rect(210f, 58f, 660f, 110f), Loc.T("SETTINGS", "AYARLAR"), settingsTitleText);
+
+            bool muted = BackgroundMusicController.IsMuted;
+            if (DrawRoundedButton(
+                    new Rect(800f, 56f, 226f, 112f),
+                    muted ? Loc.T("MUTED", "SESSİZ") : Loc.T("SOUND ON", "SES AÇIK"),
+                    muted ? Coral : Cream,
+                    muted ? Darken(Coral, 0.18f) : CreamDark,
+                    coinBalanceText))
+            {
+                BackgroundMusicController.SetMuted(!muted);
+            }
 
             DrawVolumeSetting(
                 new Rect(90f, 290f, 900f, 330f),
@@ -327,6 +339,7 @@ namespace BottleBattle
 
             if (!selected && GUI.Button(rect, GUIContent.none, GUIStyle.none))
             {
+                BackgroundMusicController.Play(Sfx.Tap);
                 Loc.Language = language;
             }
         }
@@ -714,7 +727,13 @@ namespace BottleBattle
             GUI.color = Shadow;
             GUI.Box(new Rect(rect.x + 6f, rect.y + 10f, rect.width, rect.height), GUIContent.none, background);
             GUI.color = White;
-            return GUI.Button(rect, text, MergeBackground(textStyle, background));
+            bool clicked = GUI.Button(rect, text, MergeBackground(textStyle, background));
+            if (clicked)
+            {
+                BackgroundMusicController.Play(Sfx.Tap);
+            }
+
+            return clicked;
         }
 
         private void DrawRoundedPanel(

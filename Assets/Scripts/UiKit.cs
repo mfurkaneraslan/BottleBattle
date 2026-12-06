@@ -222,7 +222,13 @@ namespace BottleBattle
                 GUI.Label(face, label, textStyle);
             }
 
-            return GUI.Button(new Rect(rect.x, rect.y, rect.width, rect.height + depth), GUIContent.none, GUIStyle.none);
+            bool clicked = GUI.Button(new Rect(rect.x, rect.y, rect.width, rect.height + depth), GUIContent.none, GUIStyle.none);
+            if (clicked)
+            {
+                BackgroundMusicController.Play(Sfx.Tap);
+            }
+
+            return clicked;
         }
 
         public static void DrawOverlay(float width, float height)

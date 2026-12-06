@@ -129,6 +129,7 @@ namespace BottleBattle
         private float tutorialResultUntil;
         private float hintMessageUntil;
         private float completionPopupReadyAt;
+        private bool completionPopupSoundPlayed;
         private float completedAt;
         private float swapStartedAt = -10f;
         private int slideIndexA = -1;
@@ -210,6 +211,7 @@ namespace BottleBattle
             failed = false;
             allLevelsCompleted = false;
             completionPopupReadyAt = 0f;
+            completionPopupSoundPlayed = false;
             moveCount = 0;
             minimumMoves = 0;
             earnedStars = 0;
@@ -288,6 +290,7 @@ namespace BottleBattle
             failed = false;
             allLevelsCompleted = false;
             completionPopupReadyAt = 0f;
+            completionPopupSoundPlayed = false;
             moveCount = 0;
             minimumMoves = 0;
             earnedStars = 0;
@@ -358,6 +361,7 @@ namespace BottleBattle
             failed = false;
             allLevelsCompleted = false;
             completionPopupReadyAt = 0f;
+            completionPopupSoundPlayed = false;
             moveCount = 0;
             minimumMoves = 0;
             moveLimit = int.MaxValue;
@@ -543,6 +547,15 @@ namespace BottleBattle
             }
             else if (completed && Time.unscaledTime >= completionPopupReadyAt)
             {
+                if (!completionPopupSoundPlayed && Event.current.type == EventType.Repaint)
+                {
+                    completionPopupSoundPlayed = true;
+                    if (earnedCoins > 0)
+                    {
+                        BackgroundMusicController.Play(Sfx.Coin);
+                    }
+                }
+
                 DrawDepthCompletionPopup();
             }
 
@@ -1099,6 +1112,7 @@ namespace BottleBattle
 
                     draggedIndex = index;
                     dragPosition = guiEvent.mousePosition;
+                    BackgroundMusicController.Play(Sfx.Pickup, 0.8f);
                     correctBeforeSwap = GetCorrectCount();
                     if (tutorialActive && tutorialStage == 0)
                     {
@@ -1142,6 +1156,14 @@ namespace BottleBattle
 
                     int correctDelta = GetCorrectCount() - correctBeforeSwap;
                     lastCorrectDelta = correctDelta;
+                    if (correctDelta > 0)
+                    {
+                        BackgroundMusicController.Play(Sfx.Correct, 0.75f);
+                    }
+                    else if (correctDelta < 0)
+                    {
+                        BackgroundMusicController.Play(Sfx.Wrong, 0.6f);
+                    }
                     correctDeltaUntil = Time.unscaledTime + 1.6f;
                     UpdateTutorialFeedback(correctDelta);
                     if (tutorialActive && tutorialStage == 1)
@@ -1176,11 +1198,17 @@ namespace BottleBattle
             if (!completed)
             {
                 failed = !onlinePuzzleMode && moveCount >= moveLimit;
+                if (failed)
+                {
+                    BackgroundMusicController.Play(Sfx.Fail);
+                }
+
                 return;
             }
 
             completedAt = Time.unscaledTime;
             draggedIndex = -1;
+            BackgroundMusicController.Play(Sfx.Win);
             if (onlinePuzzleMode)
             {
                 onlineSession?.SubmitCompletion(moveCount);
@@ -1710,6 +1738,7 @@ namespace BottleBattle
 
             if (!CoinWallet.TrySpend(30))
             {
+                BackgroundMusicController.Play(Sfx.Wrong, 0.6f);
                 ShowHintMessage(Loc.T("Not enough coins.", "Yeterli jeton yok."));
                 return;
             }
@@ -1717,6 +1746,7 @@ namespace BottleBattle
             int selected = availableSlots[(currentLevel + moveCount) % availableSlots.Count];
             colorHintSlots.Add(selected);
             singleBottleHintPurchased = true;
+            BackgroundMusicController.Play(Sfx.Reveal);
             ShowHintMessage(Loc.T("One bottle position has been revealed!", "Bir şişenin yeri gösterildi!"));
             hintPopupOpen = false;
         }
@@ -1725,6 +1755,7 @@ namespace BottleBattle
         {
             if (!CoinWallet.TrySpend(60))
             {
+                BackgroundMusicController.Play(Sfx.Wrong, 0.6f);
                 ShowHintMessage(Loc.T("Not enough coins.", "Yeterli jeton yok."));
                 return;
             }
@@ -1741,6 +1772,7 @@ namespace BottleBattle
                 shapeHintSlots.Add(slots[index]);
             }
             shapeHintPurchased = true;
+            BackgroundMusicController.Play(Sfx.Reveal);
             ShowHintMessage(Loc.T("Half of the target bottle shapes are now visible!", "Hedef şişe şekillerinin yarısı artık görünüyor!"));
             hintPopupOpen = false;
         }
@@ -1749,11 +1781,13 @@ namespace BottleBattle
         {
             if (!CoinWallet.TrySpend(100))
             {
+                BackgroundMusicController.Play(Sfx.Wrong, 0.6f);
                 ShowHintMessage(Loc.T("Not enough coins.", "Yeterli jeton yok."));
                 return;
             }
 
             fullRevealHintPurchased = true;
+            BackgroundMusicController.Play(Sfx.Reveal);
             ShowHintMessage(Loc.T("The full target order has been revealed!", "Hedef sıranın tamamı gösterildi!"));
             hintPopupOpen = false;
         }

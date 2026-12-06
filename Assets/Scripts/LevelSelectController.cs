@@ -315,6 +315,7 @@ namespace BottleBattle
                 GUI.Button(new Rect(node.x - 10f, node.y - 10f, size + 20f, size + 20f), GUIContent.none, GUIStyle.none) &&
                 touchDragDistance < 18f)
             {
+                BackgroundMusicController.Play(Sfx.Tap);
                 StartLevel(level);
             }
         }

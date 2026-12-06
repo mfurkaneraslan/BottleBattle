@@ -2,6 +2,18 @@ using UnityEngine;
 
 namespace BottleBattle
 {
+    public enum Sfx
+    {
+        Tap,
+        Pickup,
+        Correct,
+        Wrong,
+        Win,
+        Fail,
+        Coin,
+        Reveal
+    }
+
     /// <summary>
     /// Keeps one looping music source and the shared game sound effects alive
     /// while the player moves between screens.
@@ -17,6 +29,8 @@ namespace BottleBattle
         private const float DefaultSoundEffectsVolume = 0.7f;
         private const float DropSoundStartTime = 0.36f;
         private const float DropSoundDuration = 0.24f;
+        private const float MusicFadeInSeconds = 2f;
+        private const string SfxResourceFolder = "Audio/Sfx/";
 
         private static BackgroundMusicController instance;
 
@@ -27,6 +41,10 @@ namespace BottleBattle
         private bool musicStarted;
         private bool dropSoundPending;
         private float dropSoundStopAt = -1f;
+        private float musicStartedAt;
+        private AudioSource sfxSource;
+        private readonly AudioClip[] sfxClips = new AudioClip[System.Enum.GetValues(typeof(Sfx)).Length];
+        private readonly float[] sfxLastPlayed = new float[System.Enum.GetValues(typeof(Sfx)).Length];
 
         public static float Volume => PlayerPrefs.GetFloat(MusicVolumeKey, DefaultVolume);
         public static float SoundEffectsVolume =>
@@ -96,14 +114,43 @@ namespace BottleBattle
                 dropSoundSource.volume = SoundEffectsVolume;
                 dropSoundClip.LoadAudioData();
             }
+
+            sfxSource = gameObject.AddComponent<AudioSource>();
+            sfxSource.loop = false;
+            sfxSource.playOnAwake = false;
+            sfxSource.spatialBlend = 0f;
+            sfxSource.volume = SoundEffectsVolume;
+            foreach (Sfx sound in System.Enum.GetValues(typeof(Sfx)))
+            {
+                AudioClip clip = Resources.Load<AudioClip>(SfxResourceFolder + sound);
+                if (clip == null)
+                {
+                    Debug.LogWarning($"Sound effect was not found at Resources/{SfxResourceFolder}{sound}.");
+                    continue;
+                }
+
+                clip.LoadAudioData();
+                sfxClips[(int)sound] = clip;
+                sfxLastPlayed[(int)sound] = -1f;
+            }
+
+            AudioListener.volume = IsMuted ? 0f : 1f;
         }
 
         private void Update()
         {
             if (!musicStarted && musicSource != null && musicClip.loadState == AudioDataLoadState.Loaded)
             {
+                musicSource.volume = 0f;
                 musicSource.Play();
                 musicStarted = true;
+                musicStartedAt = Time.unscaledTime;
+            }
+
+            // Ease the music in instead of starting at full level.
+            if (musicStarted && musicSource != null && Time.unscaledTime - musicStartedAt <= MusicFadeInSeconds + 0.1f)
+            {
+                musicSource.volume = Volume * Mathf.Clamp01((Time.unscaledTime - musicStartedAt) / MusicFadeInSeconds);
             }
 
             if (dropSoundPending && dropSoundClip != null && dropSoundClip.loadState == AudioDataLoadState.Loaded)
@@ -116,6 +163,31 @@ namespace BottleBattle
                 dropSoundSource?.Stop();
                 dropSoundStopAt = -1f;
             }
+        }
+
+        /// <summary>Plays a short one-shot effect at the sound-effects volume.</summary>
+        public static void Play(Sfx sound, float volumeScale = 1f)
+        {
+            if (instance?.sfxSource == null)
+            {
+                return;
+            }
+
+            int index = (int)sound;
+            AudioClip clip = instance.sfxClips[index];
+            if (clip == null)
+            {
+                return;
+            }
+
+            // Skip exact repeats in the same moment (IMGUI can report a click more than once).
+            if (Time.unscaledTime - instance.sfxLastPlayed[index] < 0.04f)
+            {
+                return;
+            }
+
+            instance.sfxLastPlayed[index] = Time.unscaledTime;
+            instance.sfxSource.PlayOneShot(clip, volumeScale);
         }
 
         public static void PlayDropSound()
@@ -150,7 +222,7 @@ namespace BottleBattle
             PlayerPrefs.SetFloat(MusicVolumeKey, clampedVolume);
             PlayerPrefs.Save();
 
-            if (instance?.musicSource != null)
+            if (instance?.musicSource != null && instance.musicStarted)
             {
                 instance.musicSource.volume = clampedVolume;
             }
@@ -161,10 +233,8 @@ namespace BottleBattle
             PlayerPrefs.SetInt(MusicMutedKey, muted ? 1 : 0);
             PlayerPrefs.Save();
 
-            if (instance?.musicSource != null)
-            {
-                instance.musicSource.mute = muted;
-            }
+            // Mute silences everything (music and effects) without touching the saved volumes.
+            AudioListener.volume = muted ? 0f : 1f;
         }
 
         public static void SetSoundEffectsVolume(float volume)
@@ -177,12 +247,17 @@ namespace BottleBattle
             {
                 instance.dropSoundSource.volume = clampedVolume;
             }
+
+            if (instance?.sfxSource != null)
+            {
+                instance.sfxSource.volume = clampedVolume;
+            }
         }
 
         private void ApplySavedSettings()
         {
             musicSource.volume = Volume;
-            musicSource.mute = IsMuted;
+            musicSource.mute = false;
         }
     }
 }
