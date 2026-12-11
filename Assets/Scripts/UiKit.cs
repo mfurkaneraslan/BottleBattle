@@ -231,12 +231,56 @@ namespace BottleBattle
             return clicked;
         }
 
-        public static void DrawOverlay(float width, float height)
+        /// <summary>
+        /// Sets GUI.matrix so a designWidth x designHeight canvas fits inside
+        /// Screen.safeArea (uniform scale, centred horizontally). The canvas is
+        /// centred vertically, or pinned to the top of the safe area when
+        /// anchorTop is true. Phones taller than 9:16 (every notched iPhone)
+        /// leave spare space above/below the canvas; use ScreenRect() to paint it.
+        /// </summary>
+        public static void FitToSafeArea(float designWidth, float designHeight, bool anchorTop = false)
+        {
+            Rect safeArea = Screen.safeArea;
+            if (safeArea.width <= 0f || safeArea.height <= 0f)
+            {
+                safeArea = new Rect(0f, 0f, Screen.width, Screen.height);
+            }
+
+            float scale = Mathf.Min(safeArea.width / designWidth, safeArea.height / designHeight);
+            float safeTop = Screen.height - safeArea.yMax;
+            float offsetX = safeArea.x + (safeArea.width - designWidth * scale) * 0.5f;
+            float offsetY = anchorTop ? safeTop : safeTop + (safeArea.height - designHeight * scale) * 0.5f;
+            GUI.matrix = Matrix4x4.TRS(
+                new Vector3(offsetX, offsetY, 0f),
+                Quaternion.identity,
+                new Vector3(scale, scale, 1f));
+        }
+
+        /// <summary>
+        /// The whole physical screen (notch and home-indicator areas included)
+        /// expressed in the current GUI.matrix coordinates.
+        /// </summary>
+        public static Rect ScreenRect()
+        {
+            Matrix4x4 inverse = GUI.matrix.inverse;
+            Vector3 topLeft = inverse.MultiplyPoint3x4(Vector3.zero);
+            Vector3 bottomRight = inverse.MultiplyPoint3x4(new Vector3(Screen.width, Screen.height, 0f));
+            return Rect.MinMaxRect(topLeft.x, topLeft.y, bottomRight.x, bottomRight.y);
+        }
+
+        /// <summary>Fills the whole screen (not just the design canvas) with a colour.</summary>
+        public static void FillScreen(Color color)
         {
             Color previous = GUI.color;
-            GUI.color = Tint(Overlay);
-            GUI.DrawTexture(new Rect(0f, 0f, width, height), Texture2D.whiteTexture);
+            GUI.color = color;
+            GUI.DrawTexture(ScreenRect(), Texture2D.whiteTexture);
             GUI.color = previous;
+        }
+
+        public static void DrawOverlay(float width, float height)
+        {
+            // Cover the whole screen so popups also dim the space around the canvas.
+            FillScreen(Tint(Overlay));
         }
 
         /// <summary>Cream card with a coloured title banner overlapping its top edge.</summary>
