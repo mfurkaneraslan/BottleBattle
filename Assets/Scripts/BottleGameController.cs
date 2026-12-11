@@ -506,18 +506,7 @@ namespace BottleBattle
             Matrix4x4 oldMatrix = GUI.matrix;
             Color oldColor = GUI.color;
 
-            Rect safeArea = Screen.safeArea;
-            float scale = Mathf.Min(safeArea.width / DesignWidth, safeArea.height / DesignHeight);
-            float contentWidth = DesignWidth * scale;
-            float contentHeight = DesignHeight * scale;
-            float safeTop = Screen.height - safeArea.yMax;
-            float offsetX = safeArea.x + (safeArea.width - contentWidth) * 0.5f;
-            float offsetY = safeTop + (safeArea.height - contentHeight) * 0.5f;
-
-            GUI.matrix = Matrix4x4.TRS(
-                new Vector3(offsetX, offsetY, 0f),
-                Quaternion.identity,
-                new Vector3(scale, scale, 1f));
+            UiKit.FitToSafeArea(DesignWidth, DesignHeight);
 
             AdvanceTutorial();
             DrawBackground();
@@ -565,8 +554,8 @@ namespace BottleBattle
 
         private void DrawBackground()
         {
-            GUI.color = UiKit.Tint(UiKit.Cream);
-            GUI.DrawTexture(new Rect(0f, 0f, DesignWidth, DesignHeight), Texture2D.whiteTexture);
+            // Whole screen, so tall phones have no bars above and below the canvas.
+            UiKit.FillScreen(UiKit.Tint(UiKit.Cream));
             GUI.color = White;
         }
 

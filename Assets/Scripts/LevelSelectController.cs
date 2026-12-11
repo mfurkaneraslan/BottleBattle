@@ -16,7 +16,9 @@ namespace BottleBattle
         private const string SavedLevelKey = "BottleOrder.CurrentLevel";
 
         private const float ViewportTop = 200f;
-        private const float ViewportHeight = DesignHeight - ViewportTop;
+        // Grows on phones taller than 9:16 so the map reaches the bottom of the screen.
+        private float viewportHeight = DesignHeight - ViewportTop;
+        private float ViewportHeight => viewportHeight;
         private const float NodeSize = 150f;
         private const float CurrentNodeSize = 190f;
         private const float LevelPitch = 210f;
@@ -112,7 +114,7 @@ namespace BottleBattle
             }
 
             Vector2 pointer = currentEvent.mousePosition;
-            bool overMap = pointer.y >= ViewportTop && pointer.y <= DesignHeight;
+            bool overMap = pointer.y >= ViewportTop && pointer.y <= ViewportTop + ViewportHeight;
 
             if (overMap && currentEvent.type == EventType.ScrollWheel)
             {
@@ -146,19 +148,15 @@ namespace BottleBattle
         {
             Matrix4x4 oldMatrix = GUI.matrix;
             Color oldColor = GUI.color;
-            Rect safeArea = Screen.safeArea;
-            float scale = Mathf.Min(safeArea.width / DesignWidth, safeArea.height / DesignHeight);
-            float contentWidth = DesignWidth * scale;
-            float scaledHeight = DesignHeight * scale;
-            float safeTop = Screen.height - safeArea.yMax;
-            float offsetX = safeArea.x + (safeArea.width - contentWidth) * 0.5f;
-            float offsetY = safeTop + (safeArea.height - scaledHeight) * 0.5f;
-            GUI.matrix = Matrix4x4.TRS(new Vector3(offsetX, offsetY, 0f), Quaternion.identity, new Vector3(scale, scale, 1f));
+            // Header pinned under the notch; the scrolling map uses all the
+            // remaining height down to the bottom edge of the screen.
+            UiKit.FitToSafeArea(DesignWidth, DesignHeight, anchorTop: true);
+            Rect screen = UiKit.ScreenRect();
+            viewportHeight = Mathf.Max(DesignHeight, screen.yMax) - ViewportTop;
+            scrollPosition.y = Mathf.Clamp(scrollPosition.y, 0f, MaxScroll);
 
             HandleScrollEvent(Event.current);
-            GUI.color = UiKit.Tint(UiKit.Cream);
-            GUI.DrawTexture(new Rect(0f, 0f, DesignWidth, DesignHeight), Texture2D.whiteTexture);
-            GUI.color = Color.white;
+            UiKit.FillScreen(UiKit.Tint(UiKit.Cream));
             DrawMap();
             DrawHeader();
 
@@ -169,8 +167,10 @@ namespace BottleBattle
         private void DrawHeader()
         {
             // Solid strip so the map scrolls underneath the header.
+            // Extends up under the notch / status bar too.
+            Rect screen = UiKit.ScreenRect();
             GUI.color = UiKit.Tint(UiKit.Cream);
-            GUI.DrawTexture(new Rect(0f, 0f, DesignWidth, ViewportTop), Texture2D.whiteTexture);
+            GUI.DrawTexture(Rect.MinMaxRect(screen.xMin, screen.yMin, screen.xMax, ViewportTop), Texture2D.whiteTexture);
             GUI.color = Color.white;
 
             if (UiKit.Button(new Rect(44f, 48f, 124f, 124f), "<", Color.white, UiKit.CreamLine, UiKit.Text(64, UiKit.Navy, true), 40f, 9f))

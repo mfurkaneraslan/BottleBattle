@@ -491,15 +491,9 @@ namespace BottleBattle
 
             Matrix4x4 oldMatrix = GUI.matrix;
             Color oldColor = GUI.color;
-            Rect safeArea = Screen.safeArea;
-            float scale = Mathf.Min(safeArea.width / DesignWidth, safeArea.height / DesignHeight);
-            float offsetX = safeArea.x + (safeArea.width - DesignWidth * scale) * 0.5f;
-            float safeTop = Screen.height - safeArea.yMax;
-            float offsetY = safeTop + (safeArea.height - DesignHeight * scale) * 0.5f;
-            GUI.matrix = Matrix4x4.TRS(new Vector3(offsetX, offsetY), Quaternion.identity, new Vector3(scale, scale, 1f));
+            UiKit.FitToSafeArea(DesignWidth, DesignHeight);
 
-            GUI.color = Cream;
-            GUI.DrawTexture(new Rect(0f, 0f, DesignWidth, DesignHeight), Texture2D.whiteTexture);
+            UiKit.FillScreen(Cream);
             GUI.color = new Color(CreamDark.r, CreamDark.g, CreamDark.b, 0.65f);
             DrawCircle(new Rect(-90f, 420f, 230f, 230f));
             DrawCircle(new Rect(940f, 1280f, 220f, 220f));
